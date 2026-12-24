@@ -1,0 +1,39 @@
+"""ArcPilot command line interface."""
+import argparse
+import json
+from decimal import InvalidOperation
+from pathlib import Path
+
+from .bend import plan, svg
+from .bridge import doctor
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="arcpilot")
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("doctor", help="check editor connection without opening a board")
+    bend = sub.add_parser("bend", help="plan concentric quarter turns offline")
+    bend.add_argument("--count", type=int, default=5)
+    for name, default in (("width", "0.15"), ("gap", "0.15"),
+                          ("radius", "0.6"), ("channel", "1.5")):
+        bend.add_argument("--" + name, default=default, metavar="MM")
+    bend.add_argument("--svg", type=Path, help="create a new SVG preview")
+    args = parser.parse_args()
+    if args.command == "doctor":
+        result = doctor()
+        print(json.dumps(result))
+        return 0 if result["ready"] else 1
+
+    try:
+        result = plan(args.count, args.width, args.gap, args.radius, args.channel)
+        if args.svg:
+            with args.svg.open("x", encoding="utf-8", newline="\n") as output:
+                output.write(svg(result))
+    except (ValueError, InvalidOperation, OSError) as exc:
+        parser.error(str(exc))
+    print(json.dumps(result))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
