@@ -12,4 +12,4 @@
 
 第一块拿来练手的板子是 [PalmDial 无线力反馈手柄](https://github.com/YukiHalo/PalmDial-Hardware)。
 
-[开发经验参考](https://github.com/YukiHalo/easyeda-ai-workflow) · #嘉立创EDA AI生态热身赛
+[分享画板风格](docs/styles.md) · [开发经验参考](https://github.com/YukiHalo/easyeda-ai-workflow) · #嘉立创EDA AI生态热身赛

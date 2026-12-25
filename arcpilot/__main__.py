@@ -4,6 +4,7 @@ import json
 from decimal import InvalidOperation
 from pathlib import Path
 
+from . import styles
 from .bend import plan, svg
 from .bridge import doctor
 
@@ -18,6 +19,7 @@ def main():
                           ("radius", "0.6"), ("channel", "1.5")):
         bend.add_argument("--" + name, default=default, metavar="MM")
     bend.add_argument("--svg", type=Path, help="create a new SVG preview")
+    styles.register(sub)
     args = parser.parse_args()
     if args.command == "doctor":
         result = doctor()
@@ -25,6 +27,10 @@ def main():
         return 0 if result["ready"] else 1
 
     try:
+        if args.command == "style":
+            result = styles.run(args)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
         result = plan(args.count, args.width, args.gap, args.radius, args.channel)
         if args.svg:
             with args.svg.open("x", encoding="utf-8", newline="\n") as output:

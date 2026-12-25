@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "preferences": {
+    "turns": "arc",
+    "parallel": "group",
+    "pad_entry": "center_or_corner",
+    "vias": "aligned",
+    "edge_vias": "even",
+    "power": "rounded",
+    "silk": "outline"
+  }
+}
