@@ -11,6 +11,8 @@ description: 协助硬件需求调研、选料核价、嘉立创 EDA 原理图�
 
 先读本板已确认的目标、手调记录和禁改项。新会话、长对话压缩后、从调研转入画图、改料或换页时，按下一步实际动作重新取清单。只说“继续”时先恢复现场，找不到当前任务就不要猜。
 
+改图前用 `handoff.py plan` 预演。传入同一工程和板、记录版本、当前页、最新快照标识、动作、逐个目标和改动意图。检查 blocked，缺项、保护冲突和旧计划先解决。预演不写图、不能检查未申报的对象。三个命令都支持 `--help`。
+
 相对本文件所在目录运行 `python -X utf8 guide.py "用户本轮任务"`。没有 Python 时直接查 [操作清单](references/rules.md)。动作识别只是提示，核对是否漏掉实际操作，用 `--action schematic` 等补充，可重复指定。仅做调研时不要打开或修改工程。
 
 先看 required_cases 摘要，按本次实际操作用 `python -X utf8 guide.py --case 98` 等读取[对应案例原文](references/cases.md)。按现象或接口查例子可用 `python -X utf8 guide.py --search "线宽变化后泪滴丢失"`。结果按文字相关性排序，无命中时回到动作清单。先看 cli_check 和[原理图实测](references/cli-validation.md)，再读历史原文。待复测或版本不同时先在副本验证，未复现不代表风险消失。

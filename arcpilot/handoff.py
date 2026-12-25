@@ -161,13 +161,16 @@ def task_sheet(s, task="", actions=(), **style):
     active = set(actions) | guide.infer(task)
     if re.search(r"(?:^|[，,。！\s])(?:那就|开始)?画吧[。！!\s]*$", task):
         active.add("pcb" if stage == "pcb" else "schematic")
+    if stage == "pcb" and {"parts", "schematic"} <= active:
+        active.add("pcb")
     if resume or not active:
         active.add(stage)
     report = guide.guide(task, active, **style)
     needs = dict.fromkeys(k for a in report["actions"] for k in NEEDS.get(a, ()))
-    report.update(state=s, task=task, missing=missing(s, needs),
+    absent = missing(s, needs)
+    report.update(state=s, task=task, missing=absent,
                   rules_source="references/rules.md", evidence_verified=False,
-                  next="先补齐缺项，再核对本板规则。" if missing(s, needs)
+                  next="先补齐缺项，再核对本板规则。" if absent
                   else "核对记录与当前工程，证据索引仅供定位。")
     return report
 
@@ -208,8 +211,15 @@ def run(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    register(parser.add_subparsers(dest="command", required=True))
+    import planning
+    sub = parser.add_subparsers(dest="command", required=True)
+    register(sub)
+    planning.register(sub)
     try:
-        print(json.dumps(run(parser.parse_args()), ensure_ascii=False, indent=2))
+        args = parser.parse_args()
+        result = planning.run(args) if args.command == "plan" else run(args)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        if result.get("blocked"):
+            raise SystemExit(1)
     except (ValueError, OSError, sqlite3.Error) as exc:
         parser.error(str(exc))

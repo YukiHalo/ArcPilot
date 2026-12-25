@@ -20,3 +20,25 @@ python -X utf8 -m arcpilot next --project demo --board main 继续
 - 工程证据键为 `requirements selection sample`，页级为 `layout pinmap geometry visual drc stackup return bom`。这些引用仅方便找回资料，程序不会执行内容，也不会据此声称已验证。
 - `next` 重新加载手册，列出任务、规则、案例和缺项。可用 `--action` 补充动作。只说“继续”时保留当前阶段，取第一条待办。PCB 任务也支持 `--style` 与 `--board-style`。
 - 记录逐版保存在本机 `~/.arcpilot/boards.sqlite3`，沿用 `ARCPILOT_HOME`，按工程和板隔离。交接时需能访问同一份记录。不要在记录里写入密钥，不要上传数据库。
+
+## 先预演一次
+
+接上面的例子，计划只改第二路的 R2。
+
+```sh
+python -X utf8 -m arcpilot plan --project demo --board main --rev 2 --page p1 --baseline sample-a --op draw --target R2 --intent "补第二路采样，保留第一路"
+```
+
+把目标改成 `--target R1` 再试，`blocked.protected` 会带回用户原话，`simulation` 为空。可重复传 `--target` 列出所有会改动的对象。只要有一个受保护，本次整组停下。只读参考对象不列入改动目标。
+
+| 动作 | 当前阶段 | 重点 |
+|---|---|---|
+| `draw`、`annotate` | schematic | 分区、参考通道、对齐、器件用途与网表 |
+| `add-chip` | schematic | 加查选型、成本、引脚和外围 |
+| `replace-part` | schematic 或 pcb | PCB 阶段也回查原理图，同时列出回流和装配复查项 |
+| `route` | pcb | 板级约定、叠层、网络和手调保护 |
+
+- `next` 负责提醒，`plan` 用明确动作核对记录。未支持的动作直接报错。预演会返回目标、规则版本、预期改动和需要重查的项目 `recheck`，不会修改进度或验收记录。
+- 退出码 0 表示已生成一项离线预演，1 表示已拦截并给出原因，2 表示参数或读取出错。三种情况都没有 EDA 写权限。
+- 重查时传入 `--expect 上次的plan_id`。记录版本、动作、目标、规则或适用风格变化会让旧计划失效。手调后先独立读取最新快照，更新 `--baseline` 和需要锁定的对象，再重新规划。
+- 当前只核对**申报的范围和依赖**。保护对象按标识匹配，大小写不敏感，`R1` 包含 `R1.1`，不包含 `R10`。区域保护、自然语言约束和目标遗漏需对照工程另查。程序不会自动探测编辑器手调，也不会拦截绕开 AP 的操作。

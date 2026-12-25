@@ -5,7 +5,7 @@ import json
 from decimal import InvalidOperation
 from pathlib import Path
 
-from . import guide, handoff, styles
+from . import guide, handoff, planning, styles
 from .bend import plan, svg
 from .bridge import doctor
 
@@ -23,6 +23,7 @@ def main():
     guide.register(sub.add_parser("guide", help="read task-specific design checks"))
     styles.register(sub)
     handoff.register(sub)
+    planning.register(sub)
     args = parser.parse_args()
     if args.command == "doctor":
         result = doctor()
@@ -33,6 +34,10 @@ def main():
         if args.command == "guide":
             guide.show(args)
             return 0
+        if args.command == "plan":
+            result = planning.run(args)
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 1 if result["blocked"] else 0
         if args.command in ("style", "checkpoint", "next"):
             result = (styles if args.command == "style" else handoff).run(args)
             print(json.dumps(result, ensure_ascii=False, indent=2))

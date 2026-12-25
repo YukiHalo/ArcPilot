@@ -44,9 +44,11 @@ def infer(task):
         clause = re.sub(r"(?:pcb|原理图|板子|布局|布线)\s*(?:先|暂时|暂|都)?"
                         r"(?:不要|不必|不|别|无需)(?:修改|改|画|动|做|调整)", "", clause)
         clause = STOP.split(clause, 1)[0]
-        if re.search(r"只(?:做|看)?(?:调研|比较|对比|查价|估价|算成本)|只看.{0,8}(?:成本|预算|价格)", clause):
+        if re.search(r"只(?:做|看)?(?:调研|比较|对比|查价|查价格|估价|算成本)|只看.{0,8}(?:成本|预算|价格)", clause):
             actions.add("research")
             continue
+        if re.search(r"(?:新增|加|添加|换|替换).{0,9}(?:芯片|封装)|换料", clause):
+            actions.update(("parts", "schematic"))
         actions.update(k for k, rx in PATTERNS.items() if re.search(rx, clause))
     return actions
 

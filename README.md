@@ -22,4 +22,4 @@ Agent 按网表逐脚核对连接。想知道 C1 有什么用？看它旁边的�
 
 [查看嘉立创 EDA 双路原图](assets/rc-eda-b9af2c26.png)
 
-[开发记录](docs/开发顺序.md#开发接力) · [查画板手册](arcpilot/SKILL.md) · [分享画板风格](docs/styles.md) · [开发经验参考](https://github.com/YukiHalo/easyeda-ai-workflow) · #嘉立创EDA AI生态热身赛
+[开发记录](docs/开发顺序.md#开发接力) · [查画板手册](arcpilot/SKILL.md) · [换个会话继续画](docs/handoff.md) · [分享画板风格](docs/styles.md) · [开发经验参考](https://github.com/YukiHalo/easyeda-ai-workflow) · #嘉立创EDA AI生态热身赛
