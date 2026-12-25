@@ -160,6 +160,19 @@ class PlanTests(unittest.TestCase):
         handoff.save(*self.keys, 1, {"page": "p2", "protect": ["P2=整页保留"]})
         self.assertIn("protected", self.plan(page="p2", rev=2)["blocked"])
 
+    def test_outline_and_human_control_required_on_resume(self):
+        self.seed.update(stage="pcb")
+        self.seed["evidence"].extend(["pinmap=表", "stackup=双层"])
+        handoff.save(*self.keys, 0, self.seed)
+        spec = dict(op="route", intent="继续")
+        rules = self.plan(**spec)["rules"]
+        self.assertIn("不加编辑器锁", rules["PCB-LOCK"])
+        self.assertIn("原生矩形", rules.pop("PCB-OUTLINE"))
+        with patch.object(planning.guide, "rules_for", return_value=rules):
+            failed = self.plan(**spec)
+        self.assertIn("PCB-OUTLINE", failed["blocked"]["rules"])
+        self.assertFalse(failed["simulation"])
+
     def test_task_style_is_part_of_plan(self):
         self.seed.update(stage="pcb")
         self.seed["evidence"].extend(["pinmap=表", "stackup=四层"])

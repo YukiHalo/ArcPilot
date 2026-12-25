@@ -10,6 +10,15 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GuideTests(unittest.TestCase):
+    def test_adjustable_outline_is_recalled(self):
+        for request in ("做个圆板", "放置矩形板框", "这里加个R角", "这个板子倒圆角",
+                        "异形板", "电路板要圆形的", "继续布线"):
+            with self.subTest(request=request):
+                rule = guide(request)["rules"]["PCB-OUTLINE"]
+                for term in ("原生矩形", "圆形", "可调", "异形", "保存重开"):
+                    self.assertIn(term, rule)
+        self.assertNotIn("pcb", guide("原理图的图框是矩形")["actions"])
+
     def test_fixed_means_agent_protection(self):
         for task in ("固定排针", "这个接口我刚手动调过", "这种锁定不行的",
                      "板框固定", "继续布线", "解除器件锁定"):
