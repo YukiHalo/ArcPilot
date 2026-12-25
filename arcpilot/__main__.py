@@ -19,10 +19,12 @@ def start(task, probe):
     records = cases.load()
     book = operations.compile_rows(records)
     lines = guide.rules_for(set(guide.PATTERNS))
-    required = {"BOARD", "GOAL", "COST", "BASE", "BUILD", "BENCH"}
+    required = {"BOARD", "GOAL", "COST", "BASE", "BUILD", "BENCH", "SIM", "SIM-PLAN"}
     for names in planning.MANDATORY.values():
         required.update(names.split())
     missing = sorted(required - lines.keys())
+    if not (guide.REFS / "simulation.md").is_file():
+        missing.append("references/simulation.md")
     ready = bool(records) and not missing and not book["review"]
     out = dict(ready=ready, can_write=False, cases=len(records), operations=len(book["rows"]),
                missing=missing, review=book["review"],

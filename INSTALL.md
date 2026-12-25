@@ -7,7 +7,7 @@
 ## Agent 从这里开始
 
 1. 核对来源和目标。项目已明确时直接用其根目录。只有链接、没有安装意图时先只读检查。目标不清楚时只问装到哪个项目。使用官方仓库的干净副本，已有副本先查本地改动。记录实际提交号。
-2. 阅读 `install.py` 和 `arcpilot/SKILL.md`。用 Python 3.10+ 运行下列命令，无需 pip。Windows 也可把 `python` 换成 `py -3`。把占位路径替换成实际绝对路径，源码目录与硬件项目分开。下载 ZIP 时先解压，再从含 install.py 的目录开始。
+2. 阅读 `install.py` 和 `arcpilot/SKILL.md`。用 Python 3.10+ 运行下列命令，无需 pip。Windows 也可把 `python` 换成 `py -3`。把占位路径替换成实际绝对路径，源码目录与硬件项目分开。克隆受限可从仓库 Code → Download ZIP 下载，在 GitHub 核对版本。下载 ZIP 时先解压，再从含 install.py 的目录开始。
 
 ```sh
 git clone --depth 1 https://github.com/YukiHalo/ArcPilot.git "<源码目录>"

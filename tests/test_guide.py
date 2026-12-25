@@ -92,6 +92,11 @@ class GuideTests(unittest.TestCase):
         self.assertIn("PCB-RETURN", r["rules"])
         self.assertIn("SCH-NET", r["rules"])
 
+    def test_intake_only_is_not_creating_a_board(self):
+        self.assertEqual(guide("我想做个两路信号采样器，先帮我整理需求")["required_cases"], [])
+        for task in ("新建一个工程", "工程改名", "批量放件"):
+            self.assertIn(73, [c["id"] for c in guide(task)["required_cases"]])
+
     def test_every_action_has_checks(self):
         for name in ("intake", "research", "parts", "schematic", "pcb", "review", "release", "bench"):
             self.assertTrue(guide("", [name])["rules"])

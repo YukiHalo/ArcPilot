@@ -18,7 +18,7 @@ NOTE = ("## ArcPilot\n\n硬件任务、交接或恢复会话时先读 [" + HOOK 
 FILES = """SKILL.md __init__.py __main__.py agents/openai.yaml arc_check.py arc_lab.py
 batches.py bend.py bridge.py bundle.py cases.py coupon.py crosscheck.py guide.py
 handoff.py manual.py operations.py pcb_diff.py planning.py references/cases.md
-references/cli-validation.md references/operations.md references/rules.md
+references/cli-validation.md references/operations.md references/rules.md references/simulation.md simulation.py
 sample_check.py sampling.js sampling.py style_card.py styles.py""".split()
 
 

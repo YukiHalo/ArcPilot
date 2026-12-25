@@ -41,6 +41,10 @@ class FirstRun(unittest.TestCase):
     def test_install_and_handoff_without_eda(self):
         self.assertEqual(self.install()["status"], "installed")
         self.assertTrue((self.skill / "SKILL.md").is_file())
+        self.assertTrue((self.skill / "references/simulation.md").is_file())
+        out = self.run_py(self.skill / "simulation.py", "--r-ohm", "1000", "--c-nf", "100",
+                          "--r-pct", "1", "--c-pct", "10", "--sample-us", "550", "--max-error-pct", "1")
+        self.assertTrue(out["passed"])
         r = self.run_py(self.skill, "start", "--eda", "想做一块双层板，预算十五元")
         self.assertTrue(r["ready"])
         self.assertFalse(r["eda"]["ready"])

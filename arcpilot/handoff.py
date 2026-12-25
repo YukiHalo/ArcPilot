@@ -11,24 +11,26 @@ import sys
 import unicodedata
 
 if __package__:
-    from . import guide, manual, styles
+    from . import guide, manual, styles, simulation
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import guide
     import manual
     import styles
+    import simulation
 
 
-STAGES = ("intake", "research", "parts", "schematic", "pcb", "review", "release", "bench")
+STAGES = ("intake", "research", "parts", "schematic", "pcb", "review", "simulate", "release", "bench")
 # These are reported references. Their presence alone never verifies the design.
 BOARD_PROOF = {"requirements", "selection", "sample"}
 PAGE_PROOF = {"layout", "pinmap", "geometry", "visual", "drc", "stackup", "return", "bom"}
 NEEDS = {
-    "intake": (), "research": ("requirements",), "parts": ("requirements",),
+    "intake": (), "create": ("requirements",), "research": ("requirements",), "parts": ("requirements",),
     "schematic": ("requirements", "selection", "page", "baseline", "zone", "reference", "alignment"),
     "pcb": ("requirements", "selection", "page", "baseline", "pinmap", "stackup"),
     "review": ("page", "baseline", "pinmap", "geometry", "visual", "drc"),
-    "release": ("page", "baseline", "pinmap", "geometry", "visual", "drc", "return", "bom"),
+    "simulate": ("requirements",),
+    "release": ("page", "baseline", "pinmap", "geometry", "visual", "drc", "return", "bom", "sim"),
     "bench": ("sample",),
 }
 LAYOUT = ("zone", "reference", "alignment")
@@ -91,6 +93,8 @@ def update(s, changes):
             s.update(dict.fromkeys(LAYOUT))
             if field == "page":
                 s["baseline"] = None
+        if field == "goal" and s[field] != value:
+            s["evidence"].pop("sim", None)
         s[field] = value
     if not s["goal"] or not s["stage"]:
         raise ValueError("first checkpoint requires --goal and --stage")
@@ -130,7 +134,13 @@ def update(s, changes):
                 raise ValueError(f"unknown evidence type: {key}")
             seen.add(key)
             text(value)
+            affects_sim = (arg in ("constraint", "decision") or
+                           arg == "evidence" and key in {"requirements", "selection", "stackup", "bom", "pinmap"})
+            if affects_sim and s[field].get(key) != value:
+                s["evidence"].pop("sim", None)
             s[field][key] = value
+    if "sim_report" in changes:
+        s["evidence"]["sim"] = simulation.index(changes["sim_report"], s)
     if revisions:
         raise ValueError("revision does not match a changed fact")
     pins = set(s.get("pinned", []))
@@ -224,7 +234,10 @@ def brief(s):
 
 
 def missing(s, needs):
-    return [k for k in needs if not (s.get(k) or s["evidence"].get(k))]
+    absent = [k for k in needs if not (s.get(k) or s["evidence"].get(k))]
+    if "sim" in needs and "sim" not in absent and s["evidence"]["sim"]["open"]:
+        absent.append("sim")
+    return absent
 
 
 # Only bare continuation requests. Never drop a new scope, constraint or negation.
@@ -302,6 +315,7 @@ def register(sub):
     identify(p)
     p.add_argument("--rev", type=int, required=True, help="current revision, 0 for a new board")
     p.add_argument("--stage", choices=STAGES)
+    p.add_argument("--sim-report", type=Path, help="index a matching simulation report")
     baseline_options(p)
     for key in ("goal", "page", *LAYOUT):
         p.add_argument("--" + key)
@@ -317,7 +331,7 @@ def register(sub):
     p = sub.add_parser("manual", help="read a local handbook candidate or archived source")
     identify(p)
     p.add_argument("--rev", type=int)
-    p.add_argument("--source", choices=("cases.md", "rules.md", "cli-validation.md", "operations.md", "SKILL.md"))
+    p.add_argument("--source", choices=("cases.md", "rules.md", "cli-validation.md", "operations.md", "simulation.md", "SKILL.md"))
     p.add_argument("--action", choices=tuple(guide.PATTERNS))
     p = sub.add_parser("next", help="restore a board and get its task sheet")
     identify(p)

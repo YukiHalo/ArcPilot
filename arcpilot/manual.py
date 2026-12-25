@@ -16,6 +16,7 @@ def sources():
     files["cases.md"] = guide.cases.BOOK.read_text("utf8")
     files["cli-validation.md"] = guide.cases.CHECKS.read_text("utf8")
     files["operations.md"] = guide.operations.BOOK.read_text("utf8")
+    files["simulation.md"] = (guide.REFS / "simulation.md").read_text("utf8")
     files["SKILL.md"] = Path(__file__).with_name("SKILL.md").read_text("utf8")
     for name in ("guide.py", "cases.py", "manual.py", "operations.py"):
         files[name] = Path(__file__).with_name(name).read_text("utf8")
@@ -126,7 +127,10 @@ def view(db, key, action, source=None):
     if not row or version(json.loads(row[0])) != key:
         raise ValueError("missing or damaged handbook archive")
     if source:
-        return {"source": json.loads(row[0])[source]}
+        sources_at_revision = json.loads(row[0])
+        if source not in sources_at_revision:
+            raise ValueError("source unavailable at this revision")
+        return {"source": sources_at_revision[source]}
     if key != version(sources()):
         raise ValueError("handbook changed, refresh at the next checkpoint")
     candidate = json.loads(row[1])

@@ -52,6 +52,8 @@ python -X utf8 -m arcpilot.pcb_diff before.txt manual.txt finish.txt
 python -X utf8 -m arcpilot plan --project demo --board main --rev 2 --page p1 --baseline sample-a --op draw --target R2 --intent "补第二路采样，保留第一路"
 ```
 
+电路验证用 [simulate 阶段和仿真报告](../arcpilot/references/simulation.md)。出板前用 `next --action release` 核对缺项。下面的 simulation 只表示改图预演。
+
 把目标改成 `--target R1` 再试，`blocked.protected` 会带回用户原话，`simulation` 为空。可重复传 `--target` 列出所有会改动的对象。只要有一个受保护，本次整组停下。只读参考对象不列入改动目标。固定接口放好后，单独记 `--protect J1=左侧固定`。它只限制 Agent 的计划。除非用户明确要求，不给器件、板框或走线加编辑器锁，也不解除已有锁。换阶段时用 `--todo` 留下一项明确任务。“继续吧”“那就接着做”会取回第一项待办。有新限制时按原话重新取清单。只说“继续”却没有待办时，`missing` 会列出 `todo`。
 
 | 动作 | 当前阶段 | 重点 |

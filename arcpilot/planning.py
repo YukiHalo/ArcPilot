@@ -31,7 +31,7 @@ MANDATORY = {
 
 def rule_version():
     h = hashlib.sha256()
-    for filename in ("rules.md", "cases.md", "cli-validation.md", "operations.md"):
+    for filename in ("rules.md", "cases.md", "cli-validation.md", "operations.md", "simulation.md"):
         h.update((guide.REFS / filename).read_bytes())
     for filename in ("guide.py", "cases.py", "handoff.py", "planning.py", "styles.py", "batches.py", "manual.py", "operations.py"):
         h.update(Path(__file__).with_name(filename).read_bytes())
