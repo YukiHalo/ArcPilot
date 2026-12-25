@@ -227,10 +227,19 @@ def missing(s, needs):
     return [k for k in needs if not (s.get(k) or s["evidence"].get(k))]
 
 
+# Only bare continuation requests. Never drop a new scope, constraint or negation.
+RESUME = re.compile(
+    r"(?:(?:ok|行|好(?:的)?|可以)[，,。！!\s]*)?(?:那就?)?"
+    r"(?:继续(?:推进)?|接着做)吧?"
+    r"(?:[，,。！!\s]*有什么需要我(?:决定|处理)(?:(?:或者|或)处理)?的吗)?"
+    r"[。！!？?\s]*", re.I,
+)
+
+
 def task_sheet(s, task="", actions=(), **style):
     stage = s["stage"]
     task = task.strip()
-    resume = task.rstrip("。！!") in ("", "继续", "接着做")
+    resume = not task or RESUME.fullmatch(task) is not None
     if resume:
         task = next(iter(s["todo"]), "")
         actions = set(actions) | set(s.get("pinned", []))

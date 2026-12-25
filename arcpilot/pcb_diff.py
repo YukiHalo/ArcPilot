@@ -123,9 +123,9 @@ def audit(before, manual, finish=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("before", type=Path)
-    parser.add_argument("manual", type=Path)
-    parser.add_argument("finish", type=Path, nargs="?")
+    parser.add_argument("before", type=Path, help="交接前的原始 PCB 单页源码，勿传规范化基线")
+    parser.add_argument("manual", type=Path, help="手调交回时的原始单页")
+    parser.add_argument("finish", type=Path, nargs="?", help="完工重开后的原始单页，有待核项时退出码为 1")
     args = parser.parse_args()
     try:
         data = audit(args.before, args.manual, args.finish)

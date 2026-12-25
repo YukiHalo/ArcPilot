@@ -139,6 +139,38 @@ class BoardTests(unittest.TestCase):
         self.assertEqual(state["revision"], 2)
         self.assertEqual(len(state["todo"]), 2)
 
+    def test_manual_finish_includes_handoff_and_review(self):
+        self.cli("checkpoint", "--rev", "0", "--goal", "采样", "--stage", "pcb")
+        for task in ("我手动调整好了，继续把板子做完", "请验收 PCB"):
+            result = self.cli("next", "--brief", task, standalone=True)
+            self.assertTrue({"pcb", "review"} <= set(result["actions"]))
+            self.assertIn("return", result["missing"])
+            self.assertIn("visual", result["missing"])
+            self.assertIn("原始", result["rules"]["PCB-LOCK"])
+            self.assertIn("pcb_diff.py", result["rules"]["PCB-LOCK"])
+            self.assertFalse(result["can_write"])
+        for task in ("我手动调整好了，先别把板子做完", "只把预算做完"):
+            self.assertNotIn("review", self.cli("next", task)["actions"])
+
+    def test_casual_resume_restores_todo_and_decisions(self):
+        self.init("--issue", "feel=每圈几格待确认", "--pin-action", "schematic")
+        for phrase in ("继续吧", "行，那就接着做。", "好，那就继续推进吧",
+                       "OK，那继续吧，有什么需要我决定或者处理的吗？"):
+            with self.subTest(phrase=phrase):
+                result = self.cli("next", "--brief", phrase, standalone=True)
+                self.assertEqual(result["task"], "选型比价")
+                self.assertIn("SCH-ZONE", result["rules"])
+                self.assertIn("每圈几格待确认", result["state"]["issues"].values())
+                self.assertFalse(result["can_write"])
+
+    def test_casual_resume_does_not_swallow_limits(self):
+        self.init("--pin-action", "schematic")
+        for phrase in ("先别继续", "继续，只查库存", "好，继续布线，别动 J1", "不要继续吧"):
+            with self.subTest(phrase=phrase):
+                result = self.cli("next", phrase)
+                self.assertEqual(result["task"], phrase)
+                self.assertNotIn("SCH-ZONE", result["rules"])
+
     def test_resume_keeps_stage_and_new_action_rules(self):
         self.init()
         self.cli("checkpoint", "--rev", "1", "--stage", "schematic", "--page", "first",
