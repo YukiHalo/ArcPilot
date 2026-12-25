@@ -10,6 +10,7 @@ import tempfile
 import time
 
 from . import handoff, planning
+from .sample_check import check
 
 SCRIPT = Path(__file__).with_name("sampling.js")
 
@@ -105,7 +106,9 @@ def preflight(s, page, group, source):
         raise ValueError("pending trial requires independent reconciliation")
     if p["blocked"]:
         raise ValueError(str(p["blocked"]))
-    action = dict(plan=p["plan_id"], spec=spec, script=token(SCRIPT.read_text("utf8")))
+    action = dict(plan=p["plan_id"], spec=spec, scripts=[
+        token(path.read_text("utf8")) for path in (SCRIPT, Path(__file__), SCRIPT.with_name("sample_check.py"))
+    ])
     return token(handoff.serialize(action)), spec
 
 
@@ -139,7 +142,8 @@ def execute(lab, board, group, expect=None):
     result = lab.inspect(retry_read=True)
     if result["baseline"] == trial["before"]:
         raise ValueError("no change observed")
-    trial.update(phase="observed", after=result["baseline"])
+    result["checks"] = check(result, "A" if group == "A" else "AB")
+    trial.update(phase="observed", after=result["baseline"], checks=result["checks"])
     handoff.transition(lab.project, board, pending["revision"], record)
     return result
 
@@ -159,8 +163,12 @@ def reconcile(lab, board, reviewed):
             or len(result["objects"]["wires"]) != 2 * count):
         raise ValueError("incomplete observation")
 
+    checks = check(result, "A" if count == 4 else "AB")
+    if any(checks.values()):
+        raise ValueError(str(checks))
+
     def observe(state):
-        state["trial"].update(phase="observed", after=reviewed)
+        state["trial"].update(phase="observed", after=reviewed, checks=checks)
 
     return handoff.transition(lab.project, board, s["revision"], observe)
 
@@ -185,6 +193,9 @@ def setup(lab, board, reviewed=None):
             or s["page"] != lab.page or reviewed != trial["after"] or reviewed != result["baseline"]
             or result["drc"] != {"strict": True, "errors": []}):
         raise ValueError("expected independently reviewed channel A")
+    checks = check(result, "A")
+    if any(checks.values()):
+        raise ValueError(str(checks))
     changes["protect"] = [p["ref"] + "=已复核第一路" for p in design("A")["parts"]]
 
     def accept(state):
@@ -218,6 +229,8 @@ def main():
     else:
         result = setup(lab, args.board, args.accept_a)
     print(json.dumps(result, ensure_ascii=False))
+    if any(result.get("checks", {}).values()):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

@@ -14,6 +14,9 @@ class Trial(unittest.TestCase):
         env = patch.dict(os.environ, ARCPILOT_HOME=temp.name)
         env.start()
         self.addCleanup(env.stop)
+        verifier = patch.object(sampling, "check", return_value={})
+        self.verifier = verifier.start()
+        self.addCleanup(verifier.stop)
         self.lab = Mock(project="demo", page="sheet")
         self.source = '{"type":"CANVAS"}||{}|'
         self.objects = {"objects": [], "wires": []}
@@ -126,4 +129,13 @@ class Trial(unittest.TestCase):
         self.lab.inspect.return_value = observed
         s = sampling.reconcile(self.lab, "Board1", observed["baseline"])
         self.assertEqual(s["trial"]["phase"], "observed")
+        self.assertEqual(self.drawn, ["A"])
+
+    def test_review_requires_more_than_native_drc(self):
+        a = self.plan("A", self.plan()["preview"])
+        self.verifier.return_value = {"visual": ["OUT_A"]}
+        with self.assertRaisesRegex(ValueError, "OUT_A"):
+            sampling.setup(self.lab, "Board1", a["baseline"])
+        with self.assertRaises(ValueError):
+            self.plan("B")
         self.assertEqual(self.drawn, ["A"])
