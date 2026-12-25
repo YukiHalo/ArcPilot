@@ -1,0 +1,4 @@
+interface:
+  display_name: "阿派 · ArcPilot"
+  short_description: "按硬件设计任务查阅画板手册和工程验收要求，保留手调约束"
+  default_prompt: "请用 $arcpilot 根据本板当前任务查找设计规则和验收方法。"

@@ -1,0 +1,80 @@
+"""Read-only task guide. Callable directly from a standalone skill directory."""
+import argparse
+import json
+import re
+from pathlib import Path
+
+REFS = Path(__file__).resolve().parent / "references"
+PATTERNS = {
+    "intake": r"需求|新板|新项目|想做|做个|做一个|设计一块|开发一款",
+    "research": r"调研|对比|比较|比价|成本|预算|估价|价格|竞品|选型|查库存|便宜|比一下|多少钱|性价比",
+    "parts": r"选料|换料|替代|换.{0,6}(?:芯片|封装|器件|电阻|电容)|料号",
+    "schematic": r"原理图|画.{0,10}(?:路|采样|电路|主控|模块|电源|接口)|接线|网标|网名|图框|图面|排版|路.{0,8}(?:排齐|排整齐|排成一排)",
+    "pcb": r"pcb|布线|走线|过孔|铺铜|泪滴|板框|圆弧|丝印|回流|根线|条线|摆一下元器件|摆件|叠层",
+    "review": r"审查|检查原理图|网表|查图|电气检查",
+    "release": r"打样|下单|贴装|贴片|加工文件|投产|bom",
+    "bench": r"实测|样机|联调|上板|烧录|调试",
+}
+STOP = re.compile(r"先别|暂不|不要|不用|不能|别再|别动|禁止|不改|不画|别画|先不|无需|别布")
+
+
+def infer(task):
+    # Hints only. An omitted or misunderstood action can never authorise a write.
+    actions = set()
+    for clause in re.split(r"[，。；！？,;!?\n]|(?=只(?:做|看|查|算|比较|对比|调研))", task.lower()):
+        # “PCB 先不动” and “先不动 PCB” both exclude a separate PCB task.
+        clause = re.sub(r"(?:pcb|原理图|板子|布局|布线)\s*(?:先|暂时|暂|都)?"
+                        r"(?:不要|不必|不|别|无需)(?:修改|改|画|动|做|调整)", "", clause)
+        clause = STOP.split(clause, 1)[0]
+        if re.search(r"只(?:做|看)?(?:调研|比较|对比|查价|估价|算成本)|只看.{0,8}(?:成本|预算|价格)", clause):
+            actions.add("research")
+            continue
+        actions.update(k for k, rx in PATTERNS.items() if re.search(rx, clause))
+    return actions
+
+
+def rules_for(actions):
+    rules = {}
+    seen = set()
+    for line in (REFS / "rules.md").read_text("utf-8").splitlines():
+        if not line.startswith("| "):
+            continue
+        groups, key, text = (cell.strip() for cell in line.strip("|").split("|"))
+        if groups == "动作":
+            continue
+        if not set(groups.split()) <= PATTERNS.keys() or key in seen or not text:
+            raise ValueError("invalid rule table")
+        seen.add(key)
+        if actions.intersection(groups.split()):
+            rules[key] = text
+    if actions and not rules:
+        raise ValueError("missing required rules")
+    return rules
+
+
+def guide(task, explicit=()):
+    actions = infer(task) | set(explicit)
+    if not actions <= PATTERNS.keys():
+        raise ValueError("unknown action")
+    return {
+        "actions": [k for k in PATTERNS if k in actions],
+        "can_write": False,
+        "rules": rules_for(actions),
+        "next": ("核对动作和缺项。仅返回清单，未操作工程。" if actions else
+                 "先读本板进度与禁改项，明确当前动作后重查。不要猜测下一步。"),
+    }
+
+
+def register(parser):
+    parser.add_argument("task", nargs="?", default="")
+    parser.add_argument("--action", choices=tuple(PATTERNS), action="append", default=[])
+
+
+def show(args):
+    print(json.dumps(guide(args.task, args.action), ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    register(parser)
+    show(parser.parse_args())
