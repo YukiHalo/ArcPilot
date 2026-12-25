@@ -125,9 +125,17 @@ def serialize(state):
 
 
 def save(project, board, revision, changes):
-    project, board = text(project), text(board)
     if not changes:
         raise ValueError("no changes supplied")
+    return transition(project, board, revision, lambda s: update(s, changes))
+
+
+def unsettled(s):
+    return s.get("batch", {}).get("phase") in {"inflight", "correcting", "unknown"}
+
+
+def transition(project, board, revision, change):
+    project, board = text(project), text(board)
     path = database()
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as db, db:
@@ -140,7 +148,7 @@ def save(project, board, revision, changes):
             todo=[], done=[], evidence={}, **dict.fromkeys(LAYOUT))
         if revision != s["revision"]:
             raise ValueError("stale revision, run next before updating")
-        update(s, changes)
+        change(s)
         s["revision"] += 1
         s["saved_utc"] = datetime.now(timezone.utc).isoformat()
         db.execute("INSERT INTO checkpoints VALUES (?,?,?,?)",
@@ -163,6 +171,8 @@ def task_sheet(s, task="", actions=(), **style):
         active.add("pcb" if stage == "pcb" else "schematic")
     if stage == "pcb" and {"parts", "schematic"} <= active:
         active.add("pcb")
+    if unsettled(s):
+        active.update(("recover", stage))
     if resume or not active:
         active.add(stage)
     report = guide.guide(task, active, **style)
@@ -172,6 +182,8 @@ def task_sheet(s, task="", actions=(), **style):
                   rules_source="references/rules.md", evidence_verified=False,
                   next="先补齐缺项，再核对本板规则。" if absent
                   else "核对记录与当前工程，证据索引仅供定位。")
+    if unsettled(s):
+        report["next"] = "上一批结果不明，先按批次编号独立对账，禁止重放。"
     return report
 
 

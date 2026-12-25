@@ -33,7 +33,7 @@ def rule_version():
     h = hashlib.sha256()
     for filename in ("rules.md", "cases.md", "cli-validation.md"):
         h.update((guide.REFS / filename).read_bytes())
-    for filename in ("guide.py", "cases.py", "handoff.py", "planning.py", "styles.py"):
+    for filename in ("guide.py", "cases.py", "handoff.py", "planning.py", "styles.py", "batches.py"):
         h.update(Path(__file__).with_name(filename).read_bytes())
     return h.hexdigest()
 
@@ -62,6 +62,12 @@ def build(s, *, op, rev, page, baseline, targets, intent, expect=None,
     hits = [key for key in protected if key == page_key
             or any(overlaps(t, key) for t in targets)]
     blocked = {}
+    batch = s.get("batch")
+    if handoff.unsettled(s):
+        blocked["batch"] = "先独立回读上次操作，禁止重放"
+    elif batch and page == batch["request"]["page"] and baseline == batch["request"]["baseline"]:
+        if batch["phase"] not in ("not_written", "no_progress") or len(batch["rounds"]) > 1:
+            blocked["batch"] = "旧快照已失效，重新读取并登记现场"
     if s["stage"] not in stages:
         blocked["stage"] = list(stages)
     for name, actual in (("revision", rev), ("page", page), ("baseline", baseline)):
