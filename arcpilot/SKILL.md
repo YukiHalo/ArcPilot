@@ -13,4 +13,4 @@ description: 处理硬件需求、调研选料、嘉立创 EDA 原理图与 PCB�
 - 没有记录用 `python -X utf8 guide.py --brief "本次任务"`。漏掉动作就补 `--action schematic` 等。无 Python 时查[阶段清单](references/rules.md)。
 - 遇到问题查[操作速查](references/operations.md)或 `guide.py --brief --search "现象"`。有版本差异再用 `guide.py --case 编号` 查证据，待复测项先在副本验证。
 
-确认决定或手调后用 `handoff.py checkpoint --help` 登记。换阶段重新取清单，每批改图前重新读源，用 `handoff.py plan --brief --snapshot 文件` 预演。手调禁改对象用 `--protect` 登记，交接留 `--todo`。有拦截就停，超时先独立对账。清单不授予写权限。
+确认决定或手调后用 `handoff.py checkpoint --help` 登记。换阶段重新取清单，每批改图前重新读源，用 `handoff.py plan --brief --snapshot 文件` 预演。固定和手调用 `--protect` 约束 Agent，默认不改编辑器锁。交接留 `--todo`。有拦截就停，超时先独立对账。清单不授予写权限。

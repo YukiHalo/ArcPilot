@@ -10,6 +10,18 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GuideTests(unittest.TestCase):
+    def test_fixed_means_agent_protection(self):
+        for task in ("固定排针", "这个接口我刚手动调过", "这种锁定不行的",
+                     "板框固定", "继续布线", "解除器件锁定"):
+            with self.subTest(task=task):
+                r = guide(task)
+                rule = r["rules"]["PCB-LOCK"]
+                for term in ("--protect", "不加编辑器锁", "保留用户已有锁", "最新位置"):
+                    self.assertIn(term, rule)
+                self.assertFalse(r["can_write"])
+        for task in ("锁定预算", "锁定芯片选型", "不要固定排针", "手动调整原理图"):
+            self.assertNotIn("pcb", guide(task)["actions"])
+
     def test_stage_change_brings_layout_and_two_reviews(self):
         r = guide("方案定了，画两路采样")
         self.assertIn("schematic", r["actions"])
