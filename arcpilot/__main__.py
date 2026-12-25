@@ -5,15 +5,46 @@ import json
 from decimal import InvalidOperation
 from pathlib import Path
 
-from . import guide, handoff, planning, styles
-from .bend import plan, svg
-from .bridge import doctor
+# Also support "python -I /path/to/arcpilot" from a project without pip.
+if not __package__:
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from arcpilot import guide, handoff, planning, styles, cases, operations
+from arcpilot.bend import plan, svg
+from arcpilot.bridge import doctor
+
+
+def start(task, probe):
+    records = cases.load()
+    book = operations.compile_rows(records)
+    lines = guide.rules_for(set(guide.PATTERNS))
+    required = {"BOARD", "GOAL", "COST", "BASE", "BUILD", "BENCH"}
+    for names in planning.MANDATORY.values():
+        required.update(names.split())
+    missing = sorted(required - lines.keys())
+    ready = bool(records) and not missing and not book["review"]
+    out = dict(ready=ready, can_write=False, cases=len(records), operations=len(book["rows"]),
+               missing=missing, review=book["review"],
+               next="先听需求。已有工程用 next 核对项目、板和待办。")
+    if task:
+        report = operations.shorten(guide.guide(task))
+        out.update(actions=report["actions"], rules=report["rules"])
+        if not report["actions"]:
+            out["missing"].append("todo")
+            out["next"] = "没有明确动作。用 next 和实际工程、板标识取回待办，不能猜测。"
+    if probe:
+        out["eda"] = doctor()
+    return out
 
 
 def main():
     parser = argparse.ArgumentParser(prog="arcpilot")
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("doctor", help="check editor connection without opening a board")
+    first = sub.add_parser("start", help="只读检查手册，可选任务和 EDA 连接")
+    first.add_argument("--eda", action="store_true")
+    first.add_argument("task", nargs="?", default="")
     bend = sub.add_parser("bend", help="plan concentric quarter turns offline")
     bend.add_argument("--count", type=int, default=5)
     for name, default in (("width", "0.15"), ("gap", "0.15"),
@@ -31,6 +62,10 @@ def main():
         return 0 if result["ready"] else 1
 
     try:
+        if args.command == "start":
+            report = start(args.task, args.eda)
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 0 if report["ready"] else 1
         if args.command == "guide":
             guide.show(args)
             return 0

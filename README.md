@@ -12,6 +12,12 @@
 
 第一块拿来练手的板子是 [PalmDial 无线力反馈手柄](https://github.com/YukiHalo/PalmDial-Hardware)。
 
+## 怎么用
+
+把这个仓库的链接发给你的 Agent，告诉它“在当前项目装好阿派，先听我讲需求”。
+
+[安装与首次使用](INSTALL.md) · [给 Agent 的入口](arcpilot/SKILL.md)
+
 ## 为什么每颗器件都单独画？
 
 [![双路 RC 低通滤波器的 A 通道示意图，三处 OUT_A 连在一起](assets/rc-labels-87c37717.svg)](assets/rc-labels-87c37717.svg)

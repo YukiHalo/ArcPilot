@@ -7,7 +7,7 @@ description: 处理硬件需求、调研选料、嘉立创 EDA 原理图与 PCB�
 
 接手或上下文压缩后，先重读本页，再按当前动作取清单。只说“继续”时核对当前板、手调禁区和下一项，任务不明别猜。
 
-在本目录用 Python 3.10+ 运行。
+首次使用先听需求。用 Python 3.10+ 在此目录运行 `python -I -B -X utf8 . start`。需要连接编辑器时加 `--eda`，分别看手册和 EDA 状态。接手时优先查本板记录，找不到时先核标识和已存的设计记录。
 
 - 已有记录用 `python -X utf8 handoff.py next --brief --project 工程 --board 板 继续`。有新要求时把“继续”换成原话。
 - 没有记录用 `python -X utf8 guide.py --brief "本次任务"`。漏掉动作就补 `--action schematic` 等。无 Python 时查[阶段清单](references/rules.md)。
