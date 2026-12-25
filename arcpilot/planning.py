@@ -31,9 +31,9 @@ MANDATORY = {
 
 def rule_version():
     h = hashlib.sha256()
-    for filename in ("rules.md", "cases.md", "cli-validation.md"):
+    for filename in ("rules.md", "cases.md", "cli-validation.md", "operations.md"):
         h.update((guide.REFS / filename).read_bytes())
-    for filename in ("guide.py", "cases.py", "handoff.py", "planning.py", "styles.py", "batches.py", "manual.py"):
+    for filename in ("guide.py", "cases.py", "handoff.py", "planning.py", "styles.py", "batches.py", "manual.py", "operations.py"):
         h.update(Path(__file__).with_name(filename).read_bytes())
     return h.hexdigest()
 
@@ -110,6 +110,7 @@ def register(sub):
     for key in ("page", "baseline", "intent"):
         p.add_argument("--" + key, required=True)
     p.add_argument("--target", dest="targets", action="append", required=True)
+    p.add_argument("--brief", action="store_true", help="merge reviewed cases by operation")
     p.add_argument("--expect", help="compare with an earlier plan_id")
     p.add_argument("--board-style", type=Path)
     p.add_argument("--style", type=Path)
@@ -117,5 +118,6 @@ def register(sub):
 
 def run(args):
     s = handoff.read_board(args.project, args.board)
-    return build(s, **{k: v for k, v in vars(args).items()
-                       if k not in ("command", "project", "board")})
+    report = build(s, **{k: v for k, v in vars(args).items()
+                         if k not in ("command", "project", "board", "brief")})
+    return guide.operations.shorten(report) if args.brief else report

@@ -6,11 +6,12 @@ import sys
 from pathlib import Path
 
 if __package__:
-    from . import cases, styles
+    from . import cases, operations, styles
 else:
     # Isolated Python omits the script directory. Load only our adjacent modules.
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import cases
+    import operations
     import styles
 
 # Fixed action triggers are independent of keyword search and ranking.
@@ -96,6 +97,8 @@ def guide(task, explicit=(), *, board_style=None, style=None):
 
 def register(parser):
     choice = parser.add_mutually_exclusive_group()
+    parser.add_argument("--brief", action="store_true", help="merge reviewed cases by operation")
+    choice.add_argument("--review", action="store_true", help="find new or stale manual entries")
     choice.add_argument("--search", help="search cases by phrase, API or number")
     choice.add_argument("--case", help="read a case by its original number")
     parser.add_argument("--board-style", type=Path, help="explicit board preferences")
@@ -105,11 +108,20 @@ def register(parser):
 
 
 def show(args):
-    if args.search is not None:
+    if args.review:
+        if args.task or args.action or args.board_style or args.style or args.brief:
+            raise ValueError("use --review on its own")
+        result = operations.audit(cases.load())
+    elif args.search is not None:
         if args.task or args.action or args.board_style or args.style:
             raise ValueError("choose search or an action")
-        result = {"matches": cases.search(cases.load(), args.search), "can_write": False}
+        matches = cases.search(cases.load(), args.search)
+        result = {"matches": matches, "can_write": False}
+        if args.brief:
+            result = operations.shorten(dict(required_cases=matches, can_write=False))
     elif args.case is not None:
+        if args.brief:
+            raise ValueError("use --case on its own for the original evidence")
         if args.task or args.action or args.board_style or args.style:
             raise ValueError("choose a case or an action")
         n = cases.number(args.case)
@@ -123,6 +135,8 @@ def show(args):
             result["redirect"] = records[4]
     else:
         result = guide(args.task, args.action, board_style=args.board_style, style=args.style)
+        if args.brief:
+            result = operations.shorten(result)
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 

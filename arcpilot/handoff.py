@@ -283,10 +283,11 @@ def register(sub):
     p = sub.add_parser("manual", help="read a local handbook candidate or archived source")
     identify(p)
     p.add_argument("--rev", type=int)
-    p.add_argument("--source", choices=("cases.md", "rules.md", "cli-validation.md"))
+    p.add_argument("--source", choices=("cases.md", "rules.md", "cli-validation.md", "operations.md", "SKILL.md"))
     p.add_argument("--action", choices=tuple(guide.PATTERNS))
     p = sub.add_parser("next", help="restore a board and get its task sheet")
     identify(p)
+    p.add_argument("--brief", action="store_true", help="merge reviewed cases by operation")
     p.add_argument("task", nargs="?", default="")
     p.add_argument("--action", choices=tuple(guide.PATTERNS), action="append", default=[])
     p.add_argument("--board-style", type=Path)
@@ -315,8 +316,9 @@ def run(args):
         with closing(sqlite3.connect(database().resolve().as_uri() + "?mode=ro", uri=True)) as db:
             view = manual.view(db, key, args.action or state["stage"], args.source)
         return dict(view, version=key, candidate=True, can_write=False)
-    return task_sheet(read_board(args.project, args.board), args.task, args.action,
-                      board_style=args.board_style, style=args.style)
+    report = task_sheet(read_board(args.project, args.board), args.task, args.action,
+                        board_style=args.board_style, style=args.style)
+    return guide.operations.shorten(report) if args.brief else report
 
 
 if __name__ == "__main__":

@@ -78,8 +78,8 @@ def observations(text, records):
 
 def load():
     records = parse(BOOK.read_text("utf-8"))
-    if len(records) != 102:
-        raise ValueError("incomplete snapshot: expected 102 cases")
+    if len(records) < 102:
+        raise ValueError("incomplete snapshot: expected at least 102 cases")
     return observations(CHECKS.read_text("utf8"), records)
 
 
