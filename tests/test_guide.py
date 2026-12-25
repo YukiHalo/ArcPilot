@@ -17,6 +17,20 @@ class GuideTests(unittest.TestCase):
             self.assertTrue(r["rules"][key])
         self.assertFalse(r["can_write"])
 
+    def test_annotated_net_labels_follow_the_action(self):
+        for task in ("画两路采样", "给电阻加用途注释", "每个零件单独加网络"):
+            with self.subTest(task=task):
+                r = guide(task)
+                self.assertIn("独立网标", r["rules"]["SCH-PORT"])
+                self.assertIn("已有页", r["rules"]["SCH-PORT"])
+                self.assertIn("用途", r["rules"]["SCH-NOTE"])
+                self.assertIn("单脚网", r["rules"]["SCH-NET"])
+                self.assertFalse(r["can_write"])
+        for task in ("换料", "检查网表"):
+            self.assertIn("SCH-NOTE", guide(task)["rules"])
+        for task in ("只算成本，原理图先不动", "改代码注释", "整理 PCB 丝印"):
+            self.assertNotIn("SCH-PORT", guide(task)["rules"])
+
     def test_compare_without_editor(self):
         for phrase in ("只比较两种电源方案", "调研电源方案，别画原理图", "只算成本，不要动 PCB", "只看看PCB成本"):
             with self.subTest(phrase=phrase):
