@@ -69,7 +69,7 @@ class GuideTests(unittest.TestCase):
     def test_standalone_entry_matches_module(self):
         cmd = [sys.executable, "-B", "-X", "utf8"]
         args = ["方案定了，画两路采样"]
-        standalone = subprocess.check_output(cmd + [str(ROOT / "arcpilot/guide.py"), *args],
+        standalone = subprocess.check_output(cmd + ["-I", str(ROOT / "arcpilot/guide.py"), *args],
                                              cwd=ROOT / "tests")
         module = subprocess.check_output(cmd + ["-m", "arcpilot", "guide", *args], cwd=ROOT)
         self.assertEqual(json.loads(standalone), json.loads(module))

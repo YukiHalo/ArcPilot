@@ -2,11 +2,14 @@
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 
 if __package__:
     from . import cases, styles
 else:
+    # Isolated Python omits the script directory. Load only our adjacent modules.
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     import cases
     import styles
 
