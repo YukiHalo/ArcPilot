@@ -54,6 +54,29 @@ class PlanTests(unittest.TestCase):
                     "--intent", self.spec["intent"]], cwd=ROOT)
             self.assertEqual(r, json.loads(raw))
 
+    def test_fresh_snapshot_catches_a_manual_edit_without_a_revision_change(self):
+        snapshot = Path(os.environ["ARCPILOT_HOME"]) / "readback.txt"
+        cmd = [sys.executable, "-B", "-X", "utf8", "-m", "arcpilot"]
+        keys = ["--project", "demo", "--board", "main", "--page", "p1",
+                "--snapshot", str(snapshot)]
+        first = [*cmd, "checkpoint", *keys, "--rev", "0", "--goal", "RC", "--stage",
+                 "schematic", "--zone", "RC", "--reference", "A", "--alignment", "ports",
+                 "--evidence", "requirements=spec", "--evidence", "selection=parts"]
+        plan = [*cmd, "plan", *keys, "--rev", "1", "--op", "draw", "--target", "R2",
+                "--intent", "draw B"]
+        snapshot.write_bytes(b"")
+        self.assertNotEqual(subprocess.run(first, cwd=ROOT, capture_output=True).returncode, 0)
+        snapshot.write_bytes(b"R1 x=10")
+        subprocess.check_output(first, cwd=ROOT)
+        self.assertFalse(json.loads(subprocess.check_output(plan, cwd=ROOT))["blocked"])
+        snapshot.write_bytes(b"R1 x=12")
+        changed = subprocess.run(plan, cwd=ROOT, capture_output=True)
+        self.assertEqual(changed.returncode, 1)
+        result = json.loads(changed.stdout)
+        self.assertIn("baseline", result["blocked"])
+        self.assertFalse(result["simulation"])
+        self.assertEqual(handoff.read_board(*self.keys)["revision"], 1)
+
     def test_protected_and_wrong_scope_do_not_simulate(self):
         handoff.save(*self.keys, 0, self.seed)
         for change in (dict(targets=["R2", "r1"]), dict(targets=["Ｒ１.1"]), dict(page="p2"),

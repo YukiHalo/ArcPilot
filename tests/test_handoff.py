@@ -72,6 +72,19 @@ class BoardTests(unittest.TestCase):
                 self.assertIn("return", r["missing"])
         self.assertNotIn("pcb", self.cli("next", "只复核原理图，PCB 别动")["actions"])
 
+    def test_no_pending_task_is_visible_even_with_a_valid_board_record(self):
+        self.cli("checkpoint", "--rev", "0", "--stage", "pcb", "--goal", "measure",
+                 "--page", "board1", "--baseline", "empty-pcb", "--constraint", "J1=left fixed")
+        result = self.cli("next", "继续")
+        self.assertIn("todo", result["missing"])
+        self.assertIn("待办", result["next"])
+        self.assertNotIn("todo", self.cli("next", "复核 PCB")["missing"])
+        self.cli("checkpoint", "--rev", "1", "--todo", "核对回流", "--protect", "J1=左侧固定")
+        pending = self.cli("next", "继续")
+        self.assertNotIn("todo", pending["missing"])
+        self.assertEqual(pending["task"], "核对回流")
+        self.assertIn("J1", pending["state"]["protected"])
+
     def test_drawing_after_budget(self):
         self.init()
         r = self.cli("next", "画吧")

@@ -107,7 +107,8 @@ def register(sub):
     handoff.identify(p)
     p.add_argument("--rev", type=int, required=True)
     p.add_argument("--op", choices=tuple(OPERATIONS), required=True)
-    for key in ("page", "baseline", "intent"):
+    handoff.baseline_options(p, required=True)
+    for key in ("page", "intent"):
         p.add_argument("--" + key, required=True)
     p.add_argument("--target", dest="targets", action="append", required=True)
     p.add_argument("--brief", action="store_true", help="merge reviewed cases by operation")

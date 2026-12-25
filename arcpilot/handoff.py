@@ -1,5 +1,6 @@
 """Local, revisioned board notes. No editor or network calls."""
 import argparse
+import hashlib
 from contextlib import closing
 from datetime import datetime, timezone
 import json
@@ -254,6 +255,9 @@ def task_sheet(s, task="", actions=(), **style):
                   rules_source="references/rules.md", evidence_verified=False,
                   next="先补齐缺项，再核对本板规则。" if absent
                   else "核对记录与当前工程，证据索引仅供定位。")
+    if resume and not task:
+        absent.append("todo")
+        report["next"] = "未登记待办，先核对当前工程和交接目标，不能自行猜测下一步。"
     if s.get("batch", {}).get("phase") in (
             "drift", "limit", "no_progress", "partial", "applied_pending", "plan_changed"):
         report["next"] = "核对上次差异、未完成项和手调记录，重新读取现场后再规划。"
@@ -269,13 +273,28 @@ def identify(p):
     p.add_argument("--board", required=True)
 
 
+def _snapshot(path):
+    raw = Path(path).read_bytes()
+    if not raw.strip():
+        raise argparse.ArgumentTypeError("empty snapshot")
+    return hashlib.sha256(raw).hexdigest()
+
+
+def baseline_options(parser, *, required=False):
+    choice = parser.add_mutually_exclusive_group(required=required)
+    choice.add_argument("--baseline", default=argparse.SUPPRESS)
+    choice.add_argument("--snapshot", dest="baseline", type=_snapshot, metavar="FILE",
+                        default=argparse.SUPPRESS, help="hash a fresh document readback")
+
+
 def register(sub):
     p = sub.add_parser("checkpoint", help="append a local board checkpoint",
                        argument_default=argparse.SUPPRESS)
     identify(p)
     p.add_argument("--rev", type=int, required=True, help="current revision, 0 for a new board")
     p.add_argument("--stage", choices=STAGES)
-    for key in ("goal", "page", "baseline", *LAYOUT):
+    baseline_options(p)
+    for key in ("goal", "page", *LAYOUT):
         p.add_argument("--" + key)
     for key in PAIRS:
         p.add_argument("--" + key, action="append", metavar="KEY=TEXT")

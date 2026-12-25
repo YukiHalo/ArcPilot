@@ -17,6 +17,7 @@ python -X utf8 -m arcpilot next --project demo --board main 继续
 - 用 `--stage` 指定当前任务阶段。阶段名见 `checkpoint --help`。切阶段只更新记录，不代表前一阶段验收通过。只说“跑 DRC”时，`next` 会带上当前原理图或 PCB 的检查项。PCB 验收还会提示缺失的回流证据。
 - `--decision`、`--constraint`、`--protect`、`--evidence` 可重复传入“键=内容”。保护项用单个对象标识和用户原话，逐个登记，确实解除限制后才用 `--unprotect R1`。一般约束保留原意，由 Agent 核对。
 - `--page` 是当前页或 PCB 文档，`--baseline` 是当前快照标识。换页或更换基线会清除当前页面方案及页级证据索引。可以在同一次更新中补入新值。
+- 实画时，`checkpoint` 和 `plan` 都用 `--snapshot 文件` 代替示例的 `--baseline sample-a`，按文件内容算 SHA-256。每批核对工程、板和文档，分别回读当前页源文件，保持相同序列化方式。不要复用上次文件。若基线变化，核实差异、保护手调、补齐本页记录后再预演。程序无法判断文件是否刚从编辑器取回。
 - 工程证据键为 `requirements selection sample`，页级为 `layout pinmap geometry visual drc stackup return bom`。这些引用仅方便找回资料，程序不会执行内容，也不会据此声称已验证。
 - `next` 重新加载手册，列出任务、规则、案例和缺项。可用 `--action` 补充动作。只说“继续”时保留当前阶段，取第一条待办。PCB 任务也支持 `--style` 与 `--board-style`。
 - 记录逐版保存在本机 `~/.arcpilot/boards.sqlite3`，沿用 `ARCPILOT_HOME`，按工程和板隔离。交接时需能访问同一份记录。不要在记录里写入密钥，不要上传数据库。
@@ -29,7 +30,7 @@ python -X utf8 -m arcpilot next --project demo --board main 继续
 python -X utf8 -m arcpilot plan --project demo --board main --rev 2 --page p1 --baseline sample-a --op draw --target R2 --intent "补第二路采样，保留第一路"
 ```
 
-把目标改成 `--target R1` 再试，`blocked.protected` 会带回用户原话，`simulation` 为空。可重复传 `--target` 列出所有会改动的对象。只要有一个受保护，本次整组停下。只读参考对象不列入改动目标。
+把目标改成 `--target R1` 再试，`blocked.protected` 会带回用户原话，`simulation` 为空。可重复传 `--target` 列出所有会改动的对象。只要有一个受保护，本次整组停下。只读参考对象不列入改动目标。约束文字不等于对象锁。固定接口放好后，单独记 `--protect J1=左侧固定`。换阶段时用 `--todo` 留下一项明确任务。只说“继续”却没有待办时，`missing` 会列出 `todo`。
 
 | 动作 | 当前阶段 | 重点 |
 |---|---|---|
