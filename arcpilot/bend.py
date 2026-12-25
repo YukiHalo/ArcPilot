@@ -11,19 +11,24 @@ def um(value):
     return int(mm * 1000)
 
 
-def plan(count, width, gap, radius, channel):
+def corridor(count, width, gap, channel):
     if type(count) is not int or not 1 <= count <= 128:
         raise ValueError("expected 1 to 128 tracks")
-    width, gap, radius, channel = map(um, (width, gap, radius, channel))
-    if radius * 2 <= width:
-        raise ValueError("inner copper radius must be positive")
+    width, gap, channel = map(um, (width, gap, channel))
     pitch = width + gap
     required = width + (count - 1) * pitch
     if required > channel:
         raise ValueError(f"channel short by {(required-channel)/1000:.3f} mm")
     return {"width_um": width, "pitch_um": pitch, "required_um": required,
-            "spare_um": channel - required,
-            "radii_um": [radius + i * pitch for i in range(count)]}
+            "spare_um": channel - required}
+
+
+def plan(count, width, gap, radius, channel):
+    result = corridor(count, width, gap, channel)
+    radius = um(radius)
+    if radius * 2 <= result["width_um"]:
+        raise ValueError("inner copper radius must be positive")
+    return dict(result, radii_um=[radius + i * result["pitch_um"] for i in range(count)])
 
 
 def svg(bend):
