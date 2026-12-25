@@ -33,7 +33,7 @@ def rule_version():
     h = hashlib.sha256()
     for filename in ("rules.md", "cases.md", "cli-validation.md"):
         h.update((guide.REFS / filename).read_bytes())
-    for filename in ("guide.py", "cases.py", "handoff.py", "planning.py", "styles.py", "batches.py"):
+    for filename in ("guide.py", "cases.py", "handoff.py", "planning.py", "styles.py", "batches.py", "manual.py"):
         h.update(Path(__file__).with_name(filename).read_bytes())
     return h.hexdigest()
 
@@ -53,20 +53,23 @@ def build(s, *, op, rev, page, baseline, targets, intent, expect=None,
     if op == "replace-part" and s["stage"] == "pcb":
         domains += ("pcb",)
         recheck += ("return",)
+    domains = tuple(dict.fromkeys((*domains, *s.get("pinned", []))))
     report = guide.guide(intent, domains, board_style=board_style, style=style)
     needs = dict.fromkeys(k for a in domains for k in handoff.NEEDS[a])
     absent = handoff.missing(s, needs)
-    required = {k for a in domains for k in MANDATORY[a].split()}
+    required = {k for a in domains for k in MANDATORY.get(a, "").split()}
     protected = s["protected"]
     page_key = unicodedata.normalize("NFKC", page).upper()
     hits = [key for key in protected if key == page_key
             or any(overlaps(t, key) for t in targets)]
     blocked = {}
+    if s.get("manual_error"):
+        blocked["manual"] = "手册索引未通过核对，请修复后重新登记"
     batch = s.get("batch")
     if handoff.unsettled(s):
         blocked["batch"] = "先独立回读上次操作，禁止重放"
     elif batch and page == batch["request"]["page"] and baseline == batch["request"]["baseline"]:
-        if batch["phase"] not in ("not_written", "no_progress") or len(batch["rounds"]) > 1:
+        if batch["phase"] not in ("not_written", "no_progress", "plan_changed") or len(batch["rounds"]) > 1:
             blocked["batch"] = "旧快照已失效，重新读取并登记现场"
     if s["stage"] not in stages:
         blocked["stage"] = list(stages)
@@ -90,7 +93,7 @@ def build(s, *, op, rev, page, baseline, targets, intent, expect=None,
     token = hashlib.sha256(handoff.serialize(context).encode("utf8")).hexdigest()
     if expect is not None and token != expect:
         blocked["plan_id"] = "计划已变化，请从当前记录重新规划"
-    report.update(state=s, request=proposal, plan_id=token, rule_version=version,
+    report.update(state=handoff.brief(s), request=proposal, plan_id=token, rule_version=version,
                   blocked=blocked, missing=absent, recheck=list(recheck),
                   rules_source="references/rules.md", evidence_verified=False,
                   simulation=[] if blocked else [proposal], can_write=False,

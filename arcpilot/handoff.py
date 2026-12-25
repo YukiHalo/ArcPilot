@@ -10,10 +10,11 @@ import sys
 import unicodedata
 
 if __package__:
-    from . import guide, styles
+    from . import guide, manual, styles
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import guide
+    import manual
     import styles
 
 
@@ -31,7 +32,7 @@ NEEDS = {
 }
 LAYOUT = ("zone", "reference", "alignment")
 PAIRS = {"decision": "decisions", "constraint": "constraints",
-         "protect": "protected", "evidence": "evidence"}
+         "protect": "protected", "evidence": "evidence", "issue": "issues"}
 
 
 def text(value):
@@ -51,9 +52,10 @@ def database():
     return styles.local_path().parent / "boards.sqlite3"
 
 
-def latest(db, project, board):
+def latest(db, project, board, revision=None):
     row = db.execute("SELECT revision, payload FROM checkpoints WHERE project=? AND board=? "
-                     "ORDER BY revision DESC LIMIT 1", (project, board)).fetchone()
+                     "AND (? IS NULL OR revision=?) ORDER BY revision DESC LIMIT 1",
+                     (project, board, revision, revision)).fetchone()
     if not row:
         return None
     s = json.loads(row[1])
@@ -63,11 +65,11 @@ def latest(db, project, board):
     return s
 
 
-def read_board(project, board):
+def read_board(project, board, revision=None):
     path = database()
     if path.is_file():
         with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
-            state = latest(db, text(project), text(board))
+            state = latest(db, text(project), text(board), revision)
             if state:
                 return state
     raise ValueError("no checkpoint for this project and board, check identifiers first")
@@ -80,6 +82,9 @@ def update(s, changes):
         if field not in changes:
             continue
         value = text(changes[field])
+        if (field == "goal" and s["goal"] and value != s["goal"]
+                and "goal" not in changes.get("revise", [])):
+            raise ValueError("changing the goal requires --revise goal")
         if field in ("page", "baseline") and value != s[field]:
             s["evidence"] = {k: v for k, v in s["evidence"].items() if k in BOARD_PROOF}
             s.update(dict.fromkeys(LAYOUT))
@@ -95,17 +100,47 @@ def update(s, changes):
         if key not in s["protected"]:
             raise ValueError("unknown protected object")
         del s["protected"][key]
+    issues = s.setdefault("issues", {})
+    closed = set()
+    for name in changes.get("resolve", []):
+        if text(name) not in issues:
+            raise ValueError("unknown issue")
+        closed.add(text(name))
+        del issues[text(name)]
+    # Changing a durable fact requires explicitly naming what it supersedes.
+    revisions = set(changes.get("revise", []))
+    if "goal" in changes:
+        revisions.discard("goal")
     for arg, field in PAIRS.items():
         seen = set()
         for entry in changes.get(arg, []):
             key, _, value = entry.partition("=")
             key = object_key(key) if arg == "protect" else text(key)
-            if key in seen or (arg == "protect" and key in s[field] and s[field][key] != value):
+            if (key in seen or (arg == "issue" and key in closed)
+                    or (arg == "protect" and key in s[field] and s[field][key] != value)):
                 raise ValueError(f"duplicate or conflicting {arg}: {key}")
+            if (arg in ("decision", "constraint", "issue") and key in s[field]
+                    and s[field][key] != value):
+                ref = f"{arg}.{key}"
+                if ref not in revisions:
+                    raise ValueError(f"conflicting fact, confirm before --revise {ref}")
+                revisions.remove(ref)
             if arg == "evidence" and key not in BOARD_PROOF | PAGE_PROOF:
                 raise ValueError(f"unknown evidence type: {key}")
             seen.add(key)
-            s[field][key] = text(value)
+            text(value)
+            s[field][key] = value
+    if revisions:
+        raise ValueError("revision does not match a changed fact")
+    pins = set(s.get("pinned", []))
+    pins.update(changes.get("pin_action", []))
+    for action in changes.get("unpin_action", []):
+        if action not in pins:
+            raise ValueError("action was not pinned")
+        pins.remove(action)
+    if not pins <= guide.PATTERNS.keys():
+        raise ValueError("invalid pinned action")
+    s["pinned"] = sorted(pins)
     if (any(s[k] for k in LAYOUT) or s["evidence"].keys() & PAGE_PROOF) and not s["baseline"]:
         raise ValueError("page-specific data requires --page and --baseline")
     for item in changes.get("done", []):
@@ -127,14 +162,14 @@ def serialize(state):
 def save(project, board, revision, changes):
     if not changes:
         raise ValueError("no changes supplied")
-    return transition(project, board, revision, lambda s: update(s, changes))
+    return transition(project, board, revision, lambda s: update(s, changes), index=True)
 
 
 def unsettled(s):
     return s.get("batch", {}).get("phase") in {"inflight", "correcting", "unknown"}
 
 
-def transition(project, board, revision, change):
+def transition(project, board, revision, change, *, index=False):
     project, board = text(project), text(board)
     path = database()
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -148,12 +183,42 @@ def transition(project, board, revision, change):
             todo=[], done=[], evidence={}, **dict.fromkeys(LAYOUT))
         if revision != s["revision"]:
             raise ValueError("stale revision, run next before updating")
+        previous = s["stage"]
         change(s)
         s["revision"] += 1
-        s["saved_utc"] = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(timezone.utc)
+        s["saved_utc"] = now.isoformat()
+        if index:
+            # A broken handbook must stop planning, never erase a user's new facts.
+            db.execute("SAVEPOINT handbook")
+            try:
+                s["manual"] = manual.refresh(db, now, previous != s["stage"],
+                                             retry="manual_error" in s)
+                s.pop("manual_error", None)
+            except (ValueError, OSError) as exc:
+                db.execute("ROLLBACK TO handbook")
+                s.pop("manual", None)
+                s["manual_error"] = str(exc)
+            db.execute("RELEASE handbook")
         db.execute("INSERT INTO checkpoints VALUES (?,?,?,?)",
                    (project, board, s["revision"], serialize(s)))
         return s
+
+
+def brief(s):
+    # Always project from the full checkpoint. Unknown and future fields survive.
+    result = s.copy()
+    if len(s["done"]) > 3:
+        result["done_count"] = len(s["done"])
+        result["done"] = s["done"][-3:]
+    if "rounds" in s.get("batch", {}):
+        b = s["batch"].copy()
+        b["attempts"] = len(b.pop("rounds"))
+        b.pop("before")
+        result["batch"] = b
+    if result != s:
+        result["history_revision"] = s["revision"]
+    return result
 
 
 def missing(s, needs):
@@ -166,6 +231,7 @@ def task_sheet(s, task="", actions=(), **style):
     resume = task.rstrip("。！!") in ("", "继续", "接着做")
     if resume:
         task = next(iter(s["todo"]), "")
+        actions = set(actions) | set(s.get("pinned", []))
     active = set(actions) | guide.infer(task)
     if re.search(r"(?:^|[，,。！\s])(?:那就|开始)?画吧[。！!\s]*$", task):
         active.add("pcb" if stage == "pcb" else "schematic")
@@ -178,10 +244,15 @@ def task_sheet(s, task="", actions=(), **style):
     report = guide.guide(task, active, **style)
     needs = dict.fromkeys(k for a in report["actions"] for k in NEEDS.get(a, ()))
     absent = missing(s, needs)
-    report.update(state=s, task=task, missing=absent,
+    report.update(state=brief(s), task=task, missing=absent,
                   rules_source="references/rules.md", evidence_verified=False,
                   next="先补齐缺项，再核对本板规则。" if absent
                   else "核对记录与当前工程，证据索引仅供定位。")
+    if s.get("batch", {}).get("phase") in (
+            "drift", "limit", "no_progress", "partial", "applied_pending", "plan_changed"):
+        report["next"] = "核对上次差异、未完成项和手调记录，重新读取现场后再规划。"
+    if s.get("manual_error"):
+        report["next"] = "手册索引未通过核对，保留本次记录，修复后重新登记。"
     if unsettled(s):
         report["next"] = "上一批结果不明，先按批次编号独立对账，禁止重放。"
     return report
@@ -202,8 +273,18 @@ def register(sub):
         p.add_argument("--" + key)
     for key in PAIRS:
         p.add_argument("--" + key, action="append", metavar="KEY=TEXT")
-    for key in ("todo", "done", "unprotect"):
+    for key in ("pin-action", "unpin-action"):
+        p.add_argument("--" + key, choices=tuple(guide.PATTERNS), action="append")
+    for key in ("todo", "done", "unprotect", "resolve", "revise"):
         p.add_argument("--" + key, action="append")
+    p = sub.add_parser("history", help="read an exact checkpoint without restoring it")
+    identify(p)
+    p.add_argument("--rev", type=int, required=True)
+    p = sub.add_parser("manual", help="read a local handbook candidate or archived source")
+    identify(p)
+    p.add_argument("--rev", type=int)
+    p.add_argument("--source", choices=("cases.md", "rules.md", "cli-validation.md"))
+    p.add_argument("--action", choices=tuple(guide.PATTERNS))
     p = sub.add_parser("next", help="restore a board and get its task sheet")
     identify(p)
     p.add_argument("task", nargs="?", default="")
@@ -216,7 +297,24 @@ def run(args):
     if args.command == "checkpoint":
         fields = {k: v for k, v in vars(args).items()
                   if k not in ("command", "project", "board", "rev")}
-        return {"state": save(args.project, args.board, args.rev, fields), "can_write": False}
+        s = save(args.project, args.board, args.rev, fields)
+        if "stage" in fields or "pin_action" in fields:
+            try:
+                if not s.get("manual_error"):
+                    return task_sheet(s)
+            except (ValueError, OSError) as exc:
+                return {"state": brief(s), "guide_error": str(exc), "can_write": False}
+        return {"state": brief(s), "can_write": False}
+    if args.command in ("history", "manual"):
+        state = read_board(args.project, args.board, args.rev)
+        if args.command == "history":
+            return {"state": state, "historical": True, "can_write": False}
+        if "manual" not in state:
+            raise ValueError("no handbook archived at this revision")
+        key = state["manual"]["version"]
+        with closing(sqlite3.connect(database().resolve().as_uri() + "?mode=ro", uri=True)) as db:
+            view = manual.view(db, key, args.action or state["stage"], args.source)
+        return dict(view, version=key, candidate=True, can_write=False)
     return task_sheet(read_board(args.project, args.board), args.task, args.action,
                       board_style=args.board_style, style=args.style)
 

@@ -87,7 +87,7 @@ class BoardTests(unittest.TestCase):
             self.cli("checkpoint", "--rev", rev, *args, fail=True)
         with patch.object(handoff, "serialize", side_effect=OSError("disk")):
             with self.assertRaises(OSError):
-                handoff.save("demo", "main", 1, {"goal": "中断"})
+                handoff.save("demo", "main", 1, {"goal": "中断", "revise": ["goal"]})
         self.assertEqual(self.cli("next")["state"]["revision"], 1)
         self.assertEqual(self.cli("next")["state"]["protected"], {"R1": "保留"})
 

@@ -184,3 +184,73 @@ class Crash:
         b = batches.reconcile(*self.key, s["batch"]["id"], self.page)["batch"]
         self.assertEqual((b["phase"], b["remaining"]), ("partial", ["R3", "R4"]))
         self.assertFalse(self.page.calls)
+
+    def test_unknown_survives_compaction_stage_change_and_fresh_process(self):
+        b = self.timeout(1, False)
+        self.assertEqual(b["phase"], "unknown")
+        s = handoff.save(*self.key, 3, dict(stage="pcb", page="new", protect=["R3=刚挪过"],
+                                           todo=list("甲乙丙丁"), issue=["usb=待查"]))
+        s = handoff.save(*self.key, 4, dict(done=list("甲乙丙丁")))
+        report = json.loads(subprocess.check_output([
+            sys.executable, "-I", "-B", "-X", "utf8",
+            str(Path(__file__).resolve().parents[1] / "arcpilot/handoff.py"),
+            "next", "--project", "demo", "--board", "main", "继续"], encoding="utf8"))
+        self.assertIn("RECONCILE", report["rules"])
+        short = report["state"]
+        self.assertEqual(short["batch"]["id"], b["id"])
+        self.assertNotIn("before", short["batch"])
+        self.assertEqual(short["batch"]["local_case"]["result"], "unknown")
+        self.assertEqual(short["issues"], {"usb": "待查"})
+        self.assertEqual(short["protected"], {"R1": "首路别动", "R3": "刚挪过"})
+        self.assertEqual(handoff.read_board(*self.key, short["history_revision"]), s)
+        self.page.online = True
+        result = batches.reconcile(*self.key, b["id"], self.page)
+        self.assertEqual(result["page"], "new")
+        self.assertEqual(result["batch"]["remaining"], ["R3", "R4"])
+        self.assertFalse(self.page.calls)
+
+    def test_all_timeout_subsets_with_and_without_immediate_read(self):
+        for mask in range(8):
+            for online in (False, True):
+                with self.subTest(mask=mask, online=online), tempfile.TemporaryDirectory() as tmp, \
+                        patch.dict(os.environ, ARCPILOT_HOME=tmp):
+                    initial = handoff.save(*self.key, 0, dict(
+                        goal="两路采样", stage="schematic", page="p1", baseline=self.baseline,
+                        zone="采样", reference="一", alignment="同列",
+                        evidence=["requirements=任务", "selection=清单"]))
+                    self.token = planning.build(initial, **self.spec)["plan_id"]
+                    self.page = Page()
+                    def apply(*args):
+                        for i, (key, val) in enumerate(self.desired.items()):
+                            if mask & (1 << i):
+                                self.page.objects[key] = val
+                        self.page.online = online
+                        raise TimeoutError()
+                    with patch.object(self.page, "apply", side_effect=apply) as write:
+                        b = self.execute()
+                        if not online:
+                            self.assertTrue(handoff.unsettled(self.state()))
+                            self.page.online = True
+                            b = batches.reconcile(*self.key, b["id"], self.page)["batch"]
+                        write.assert_called_once()
+                    expected = {0: "not_written", 7: "applied_pending"}.get(mask, "partial")
+                    self.assertEqual(b["phase"], expected)
+                    self.assertEqual(b["remaining"], [k for i, k in enumerate(self.desired)
+                                                      if not mask & (1 << i)])
+
+    def test_pre_write_reader_lost(self):
+        with patch.object(self.page, "read", side_effect=[self.page.objects, None]):
+            b = self.execute()
+        self.assertEqual(b["phase"], "unknown")
+        self.assertFalse(self.page.calls)
+        result = batches.reconcile(*self.key, b["id"], self.page)
+        self.assertEqual(result["batch"]["phase"], "not_written")
+
+    def test_changed_rule_during_retry(self):
+        orig = planning.rule_version
+        with patch.object(planning, "rule_version",
+                          side_effect=lambda: "changed" if self.page.calls else orig()):
+            b = self.execute()
+        self.assertEqual(b["phase"], "plan_changed")
+        self.assertEqual(len(self.page.calls), 1)
+        self.assertEqual(b["remaining"], ["R3", "R4"])

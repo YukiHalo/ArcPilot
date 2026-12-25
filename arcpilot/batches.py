@@ -29,6 +29,10 @@ def observe(adapter, scope):
 
 def record(s, b, phase):
     b["phase"] = phase
+    if phase not in ("inflight", "correcting", "verified"):
+        b["local_case"] = dict(trigger=b["request"]["op"], result=phase,
+                               revision=s["revision"] + 1, review_required=True)
+
     def change(current):
         current["batch"] = b
     return handoff.transition(s["project"], s["board"], s["revision"], change)
@@ -61,7 +65,8 @@ def run(project, board, plan_id, desired, adapter, *, limit=3, **spec):
     if type(limit) is not int or not 1 <= limit <= 3:
         raise ValueError("expected 1 to 3 rounds")
     s = handoff.read_board(project, board)
-    plan = planning.build(s, expect=handoff.text(plan_id), **spec)
+    initial = s
+    plan = planning.build(initial, expect=handoff.text(plan_id), **spec)
     desired = snapshot(desired)
     req = plan["request"]
     if plan["blocked"] or sorted(desired) != req["targets"]:
@@ -82,12 +87,17 @@ def run(project, board, plan_id, desired, adapter, *, limit=3, **spec):
         entry = dict(before=digest(actual), patch=patch)
         b["rounds"].append(entry)
         s = record(s, b, "inflight")
-        if (observe(adapter, scope) != actual or
-                planning.rule_version() != b["rule_version"] or
-                handoff.read_board(project, board)["revision"] != s["revision"]):
-            # A concurrent checkpoint wins. In that case the existing inflight
-            # record stays visible for read-only reconciliation.
+        fresh = observe(adapter, scope)
+        if fresh is None:
+            return record(s, b, "unknown")
+        if fresh != actual:
+            entry["unexpected"] = fresh
             return record(s, b, "drift")
+        # Recheck applicable rules and style files against the original plan.
+        if planning.build(initial, expect=plan_id, **spec)["blocked"]:
+            return record(s, b, "plan_changed")
+        if handoff.read_board(project, board)["revision"] != s["revision"]:
+            raise ValueError("stale revision, reconcile the inflight batch")
         try:
             adapter.apply(*scope, entry["before"], patch.copy())
         except OSError:

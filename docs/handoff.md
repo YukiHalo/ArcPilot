@@ -52,3 +52,27 @@ python -X utf8 -m arcpilot plan --project demo --board main --rev 2 --page p1 --
 - `next` 发现 inflight、correcting 或 unknown 会加载恢复清单并拦住新计划。确认旧操作已经停止后，用 `batches.reconcile(工程, 板, 批次编号, 适配器)` 只读对账。
 - 超时即停止。未写入、部分写入、全部符合但待验、现场漂移分别记作 not_written、partial、applied_pending、drift。结果未知继续锁定。发生改动后用新基线再规划，保留手调。
 - 这里核对的是申报的模拟对象值。几何、电气、保存重开和编辑器并发写入要在实机另验。
+
+## 压缩后接着做
+
+每次确认新要求就用 `checkpoint` 记录。AP 无法读取宿主未交给它的聊天。换会话后用同一工程和板运行 `next`，先看保护原话、未决问题、证据和上一批结果，再核对任务清单。切换阶段会立即返回清单，避免从比价切到画图时漏掉排版要求。
+
+接上文第 2 版记录试一下。
+
+```sh
+python -X utf8 -m arcpilot checkpoint --project demo --board main --rev 2 --issue "label=端口字是否压线" --pin-action parts
+python -X utf8 -m arcpilot next --project demo --board main 继续
+python -X utf8 -m arcpilot history --project demo --board main --rev 1
+python -X utf8 -m arcpilot manual --project demo --board main --action schematic
+```
+
+- `--issue` 记录待确认的问题，确认后用 `--resolve label`。如需额外保留选料清单，用 `--pin-action parts`。它在恢复任务和预演时生效，用 `--unpin-action parts` 解除。
+- 需要更新已有决定时，明确写出 `--revise decision.package --decision "package=0603"`。限制、问题和总目标分别用 `constraint.键`、`issue.键`、`goal`。只有用户确认变更时才用。超长要求请逐项登记，单条最多 2048 字符，超长会拒收。
+- 每次从完整记录生成交接摘要。已完成超过三项时保留最近三项及总数，批次保留意图、差异目标、状态和余项。按 `history_revision` 读取原版可查完整过程。历史只能查阅，不能用来回滚当前进度。出现异常时 `batch.local_case` 索引本地复现资料，不会自动公开。
+- 压缩只缩短传给 Agent 的内容。完整记录仍保存在本地。换页或换基线时，旧的页级证据仅能从历史查阅。换电脑需要迁移记录，不能靠旧聊天摘要接管。
+
+### 手册短版
+
+保存检查点时按内容归档手册，首次、内容更新、换阶段或距上次生成超过 30 天时重建索引。正文合计超过 1500 行或 160 KB 时，`manual.review` 会提示。相同版本复用已有候选。用 `manual --action schematic` 查看短版，附加 `--rev 版本 --source cases.md` 查当时的原文和例外。
+
+生成时核对编号、触发条件、必读项和证据。索引失败会保留用户的更新，修好后再次登记才能预演。短版仅供复核，`next` 和 `plan` 始终从当前手册取规则。用 `python -B -X utf8 -m unittest discover -s tests -p test_compression.py -v` 复测。

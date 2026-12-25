@@ -38,7 +38,7 @@ def main():
             result = planning.run(args)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 1 if result["blocked"] else 0
-        if args.command in ("style", "checkpoint", "next"):
+        if args.command in ("style", "checkpoint", "next", "history", "manual"):
             result = (styles if args.command == "style" else handoff).run(args)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
