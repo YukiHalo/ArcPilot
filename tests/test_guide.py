@@ -10,6 +10,12 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class GuideTests(unittest.TestCase):
+    def test_editor_cleanup_on_exit(self):
+        for task in ("画原理图", "布线", "验收"):
+            rule = guide(task)["rules"]["BASE"]
+            for term in ("无界面", "保存状态", "闲置测试窗口", "保留用户窗口"):
+                self.assertIn(term, rule)
+
     def test_adjustable_outline_is_recalled(self):
         for request in ("做个圆板", "放置矩形板框", "这里加个R角", "这个板子倒圆角",
                         "异形板", "电路板要圆形的", "继续布线"):
