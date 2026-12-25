@@ -22,6 +22,17 @@ python -X utf8 -m arcpilot next --project demo --board main 继续
 - `next` 重新加载手册，列出任务、规则、案例和缺项。可用 `--action` 补充动作。只说“继续”时保留当前阶段，取第一条待办。PCB 任务也支持 `--style` 与 `--board-style`。
 - 记录逐版保存在本机 `~/.arcpilot/boards.sqlite3`，沿用 `ARCPILOT_HOME`，按工程和板隔离。交接时需能访问同一份记录。不要在记录里写入密钥，不要上传数据库。
 
+## PCB 手调后核对
+
+每次确认同一工程、板和当前页后，保存 `eda.sys_FileManager.getDocumentSource()` 的原始单页文本。分别留好交接前、人工改完、完工重开三份。先用前两份找出改动，再按实测位置登记保护，第三份只在验收时加入。
+
+```sh
+python -X utf8 -m arcpilot.pcb_diff before.txt manual.txt
+python -X utf8 -m arcpilot.pcb_diff before.txt manual.txt finish.txt
+```
+
+只复制 Skill 时直接运行 `python -X utf8 pcb_diff.py` 加同样的文件名。验收时看 `review`，逐项解释现有对象变化、删除对象重现和新增锁。只查相同 ID 或端点、角度、层和网络相同的整段旧线，拆段或近似重画另验。只读对比单页 PCB 图元，不能判定改动者、快照时效或电气正确性。只传两份时返回 0 表示完成比对。三份时有待复核项返回 1。格式错误、页号不同等返回 2。
+
 ## 先预演一次
 
 接上面的例子，计划只改第二路的 R2。
