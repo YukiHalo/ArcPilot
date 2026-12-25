@@ -36,6 +36,14 @@ python -m arcpilot style preview my-curves.json --svg my-curves.svg
 
 把这两个文件发给对方即可。导出只写固定选项和格式版本，省略 `--only` 会导出全部已设置的偏好。命令不会上传文件或覆盖已有导出。预览图也只取分享文件里的选项。
 
+## 只对这次布线生效
+
+```sh
+python -X utf8 -m arcpilot guide "整理 PCB 上的过孔" --style examples/silk.json
+```
+
+已有板级风格时可以另传 `--board-style 文件名`。两份文件都使用同一格式。逐项从本次、板级、个人设置中选第一个明确的值，结果里的 `sources` 会注明来源。未指定的保持空白。仅读显式指定的文件和个人配置，不自动扫描当前工程。风格只为操作清单提供参考。
+
 ## 给 Agent 的约定
 
 - 开始任务时用 `style show` 读取本机偏好。用户指定临时风格时，用 `style preview 文件名` 的结果替代本轮偏好。没有偏好就按任务要求做。

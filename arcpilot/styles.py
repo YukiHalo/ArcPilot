@@ -116,6 +116,31 @@ def register(sub):
             cmd.add_argument("--svg", type=Path, help="illustrate selected file preferences only")
 
 
+def describe(prefs):
+    return {
+        "preferences": select(prefs, None),
+        "guidance": [OPTIONS[k][prefs[k]] for k in OPTIONS if k in prefs],
+        "priority": "仅供审美参考。遵守电气、制造、结构约束及用户锁定范围。",
+    }
+
+
+def resolve(board_style=None, style=None):
+    """Read explicit overlays, keeping provenance and paths separate."""
+    merged, sources = {}, {}
+    for label, path in (("personal", local_path()), ("board", board_style), ("task", style)):
+        if path is None:
+            continue
+        try:
+            fields = load(path)
+        except FileNotFoundError:
+            if label == "personal":
+                continue
+            raise
+        merged.update(fields)
+        sources.update(dict.fromkeys(fields, label))
+    return {**describe(merged), "sources": sources}
+
+
 def run(args):
     if args.action == "options":
         return OPTIONS
@@ -142,11 +167,7 @@ def run(args):
         for key in select(current, args.only):
             del prefs[key]
 
-    result = {
-        "preferences": select(prefs, None),
-        "guidance": [OPTIONS[k][prefs[k]] for k in OPTIONS if k in prefs],
-        "priority": "仅供审美参考。遵守电气、制造、结构约束及用户锁定范围。",
-    }
+    result = describe(prefs)
     if args.action != "show":
         result["changes"] = {
             k: {"from": current.get(k), "to": prefs.get(k)}

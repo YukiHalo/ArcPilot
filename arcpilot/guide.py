@@ -5,9 +5,10 @@ import re
 from pathlib import Path
 
 if __package__:
-    from . import cases
+    from . import cases, styles
 else:
     import cases
+    import styles
 
 # Fixed action triggers are independent of keyword search and ranking.
 REQUIRED = {
@@ -66,14 +67,14 @@ def rules_for(actions):
     return rules
 
 
-def guide(task, explicit=()):
+def guide(task, explicit=(), *, board_style=None, style=None):
     actions = infer(task) | set(explicit)
     if not actions <= PATTERNS.keys():
         raise ValueError("unknown action")
     required = {n for a in actions for n in REQUIRED[a]}
     if actions - {"research", "intake"}:
         required.update(cases.related(task))
-    return {
+    result = {
         "actions": [k for k in PATTERNS if k in actions],
         "can_write": False,
         "rules": rules_for(actions),
@@ -81,23 +82,30 @@ def guide(task, explicit=()):
         "next": ("核对动作和缺项。仅返回清单，未操作工程。" if actions else
                  "先读本板进度与禁改项，明确当前动作后重查。不要猜测下一步。"),
     }
+    if "pcb" in actions:
+        result["style"] = styles.resolve(board_style, style)
+    elif board_style or style:
+        raise ValueError("styles require a PCB task")
+    return result
 
 
 def register(parser):
     choice = parser.add_mutually_exclusive_group()
     choice.add_argument("--search", help="search cases by phrase, API or number")
     choice.add_argument("--case", help="read a case by its original number")
+    parser.add_argument("--board-style", type=Path, help="explicit board preferences")
+    parser.add_argument("--style", type=Path, help="override preferences for this task only")
     parser.add_argument("task", nargs="?", default="")
     parser.add_argument("--action", choices=tuple(PATTERNS), action="append", default=[])
 
 
 def show(args):
     if args.search is not None:
-        if args.task or args.action:
+        if args.task or args.action or args.board_style or args.style:
             raise ValueError("choose search or an action")
         result = {"matches": cases.search(cases.load(), args.search), "can_write": False}
     elif args.case is not None:
-        if args.task or args.action:
+        if args.task or args.action or args.board_style or args.style:
             raise ValueError("choose a case or an action")
         n = cases.number(args.case)
         records = cases.load()
@@ -107,7 +115,7 @@ def show(args):
         if n == 30:
             result["redirect"] = records[4]
     else:
-        result = guide(args.task, args.action)
+        result = guide(args.task, args.action, board_style=args.board_style, style=args.style)
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
