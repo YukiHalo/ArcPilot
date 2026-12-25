@@ -1,10 +1,11 @@
 """ArcPilot command line interface."""
 import argparse
+import sqlite3
 import json
 from decimal import InvalidOperation
 from pathlib import Path
 
-from . import guide, styles
+from . import guide, handoff, styles
 from .bend import plan, svg
 from .bridge import doctor
 
@@ -21,6 +22,7 @@ def main():
     bend.add_argument("--svg", type=Path, help="create a new SVG preview")
     guide.register(sub.add_parser("guide", help="read task-specific design checks"))
     styles.register(sub)
+    handoff.register(sub)
     args = parser.parse_args()
     if args.command == "doctor":
         result = doctor()
@@ -31,15 +33,15 @@ def main():
         if args.command == "guide":
             guide.show(args)
             return 0
-        if args.command == "style":
-            result = styles.run(args)
+        if args.command in ("style", "checkpoint", "next"):
+            result = (styles if args.command == "style" else handoff).run(args)
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
         result = plan(args.count, args.width, args.gap, args.radius, args.channel)
         if args.svg:
             with args.svg.open("x", encoding="utf-8", newline="\n") as output:
                 output.write(svg(result))
-    except (ValueError, InvalidOperation, OSError) as exc:
+    except (ValueError, InvalidOperation, OSError, sqlite3.Error) as exc:
         parser.error(str(exc))
     print(json.dumps(result))
     return 0

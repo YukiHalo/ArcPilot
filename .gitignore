@@ -17,3 +17,5 @@ preview.svg
 *.eprj3
 *.epro2
 *.zip
+.arcpilot/
+boards.sqlite3*
