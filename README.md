@@ -12,4 +12,14 @@
 
 第一块拿来练手的板子是 [PalmDial 无线力反馈手柄](https://github.com/YukiHalo/PalmDial-Hardware)。
 
+## 为什么每颗器件都单独画？
+
+[![双路 RC 低通滤波器的 A 通道示意图，三处 OUT_A 连在一起](assets/rc-labels-87c37717.svg)](assets/rc-labels-87c37717.svg)
+
+三处 `OUT_A` 是同一个网络，连着 R1、C1 和 J2。挪动 C1 时，带上两端的网标就行，旁边的线不用重画。
+
+Agent 按网表逐脚核对连接。想知道 C1 有什么用？看它旁边的注释就行。
+
+[查看嘉立创 EDA 双路原图](assets/rc-eda-b9af2c26.png)
+
 [查画板手册](arcpilot/SKILL.md) · [分享画板风格](docs/styles.md) · [开发经验参考](https://github.com/YukiHalo/easyeda-ai-workflow) · #嘉立创EDA AI生态热身赛

@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="352" viewBox="0 0 960 352">
+  <title>双路 RC 低通滤波器 · A 通道</title>
+  <desc>J1 的 1 脚接 R1 的 1 脚。三处亮青色 OUT_A 是同一网络，连接 R1 的 2 脚、C1 的 1 脚和 J2 的 1 脚。C1 和两个接口的 2 脚接地。</desc>
+  <defs>
+    <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse">
+      <circle cx="8" cy="8" r="0.9" fill="#24405a"/>
+    </pattern>
+    <linearGradient id="board" x2="1" y2="1">
+      <stop stop-color="#0b2138"/>
+      <stop offset="1" stop-color="#041123"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="352" rx="16" fill="url(#board)"/>
+  <rect width="960" height="352" rx="16" fill="url(#grid)" opacity=".7"/>
+  <g font-family="Segoe UI, PingFang SC, Microsoft YaHei, sans-serif" font-size="17" fill="#ecf5ff">
+    <text x="36" y="40" font-size="20" font-weight="600">A 通道 · RC 低通滤波</text>
+    <text x="924" y="40" text-anchor="end" fill="#a7c1d9">空载截止频率 ≈ 159 Hz</text>
+    <path d="M36 61H924" stroke="#37516c"/>
+    <g fill="none" stroke="#9cbcd7" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+      <!-- Signal input and output. Pin 1 is the upper contact on both headers. -->
+      <path d="M69 164H125V240H69Z M125 184H162 M125 220H162V235 M150 235H174 M154 241H170 M159 247H165"/>
+      <path d="M891 164H835V240H891Z M835 184H798 M835 220H798V235 M786 235H810 M790 241H806 M795 247H801"/>
+      <path d="M162 184L173 177H188L199 184L188 191H173Z M392 128L403 121H418L429 128L418 135H403Z"/>
+      <!-- R1 and C1, with pin 1 on the left. -->
+      <path d="M429 128H456 M504 128H531 M429 267H474 M486 267H531"/>
+      <path d="M531 267L542 260H557L568 267L557 274H542Z"/>
+      <path stroke="#e3f4ff" d="M456 119H504V137H456Z M474 250V284 M486 250V284"/>
+      <path stroke="#5ff1d2" fill="#123e49" d="M531 128L542 121H557L568 128L557 135H542Z M392 267L403 260H418L429 267L418 274H403Z M761 184L772 177H787L798 184L787 191H772Z"/>
+    </g>
+    <g text-anchor="middle">
+      <g fill="#ffcf79" font-weight="600">
+        <text x="97" y="148">J1</text><text x="863" y="148">J2</text>
+        <text x="480" y="104">R1</text><text x="480" y="235">C1</text>
+      </g>
+      <g font-size="15">
+        <text x="107" y="189">1</text><text x="107" y="225">2</text>
+        <text x="853" y="189">1</text><text x="853" y="225">2</text>
+      </g>
+      <text x="480" y="163">10 kΩ</text><text x="480" y="307">100 nF</text>
+      <g fill="#b9cfe4">
+        <text x="97" y="275">信号输入</text><text x="863" y="275">滤波输出</text>
+        <text x="480" y="189">与 C1 共同设定截止频率</text>
+        <text x="480" y="333">将高频分量旁路到地</text>
+      </g>
+    </g>
+    <g font-family="Consolas, Menlo, monospace" font-weight="bold" font-size="19" fill="#bed4e9">
+      <text x="209" y="190">IN_A</text><text x="382" y="134" text-anchor="end">IN_A</text>
+      <text x="578" y="273">GND</text>
+      <g fill="#5ff1d2">
+        <text x="578" y="134">OUT_A</text><text x="382" y="273" text-anchor="end">OUT_A</text>
+        <text x="751" y="190" text-anchor="end">OUT_A</text>
+      </g>
+    </g>
+  </g>
+</svg>
