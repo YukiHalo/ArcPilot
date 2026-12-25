@@ -166,7 +166,8 @@ def save(project, board, revision, changes):
 
 
 def unsettled(s):
-    return s.get("batch", {}).get("phase") in {"inflight", "correcting", "unknown"}
+    return (s.get("batch", {}).get("phase") in {"inflight", "correcting", "unknown"}
+            or s.get("trial", {}).get("phase") == "pending")
 
 
 def transition(project, board, revision, change, *, index=False):
