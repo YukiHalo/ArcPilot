@@ -42,11 +42,45 @@ def parse(text):
     return records
 
 
+CHECKS = BOOK.with_name("cli-validation.md")
+STATES = {"已复现", "部分验证", "未复现", "部分复现", "行为变化"}
+
+
+def observations(text, records):
+    """Join observations by historical number, never by translated title."""
+    versions = re.findall(r"^版本 `([\w.-]+)`$", text, re.M)
+    if len(versions) != 1:
+        raise ValueError("expected one CLI trial version")
+    seen = {}
+    for line in text.splitlines():
+        if not line.startswith("|") or line.startswith(("| 编号 ", "|---")):
+            continue
+        row = [c.strip() for c in line.split("|")]
+        if (len(row) != 5 or row[0] or row[4] or not re.fullmatch(r"#\d+", row[1])
+                or row[2] not in STATES or not row[3]):
+            raise ValueError("invalid CLI trial row")
+        n = number(row[1])
+        if n not in records or n in seen:
+            raise ValueError(f"unknown or duplicate CLI trial #{n}")
+        seen[n] = (row[2], row[3])
+    if not seen:
+        raise ValueError("empty CLI trial")
+    for n, item in records.items():
+        status, summary = seen.get(n, ("待复测", item["summary"]))
+        item["cli_check"] = {"status": status, "version": versions[0] if n in seen else None}
+        if n in seen:
+            item["cli_check"]["source"] = "references/cli-validation.md"
+            item["summary"] = summary
+            item["detail"] = (f"CLI {versions[0]} · {status}\n{summary}\n\n"
+                              + "历史原文\n" + item["detail"])
+    return records
+
+
 def load():
     records = parse(BOOK.read_text("utf-8"))
     if len(records) != 102:
         raise ValueError("incomplete snapshot: expected 102 cases")
-    return records
+    return observations(CHECKS.read_text("utf8"), records)
 
 
 def pointers(records, ids):
@@ -55,6 +89,7 @@ def pointers(records, ids):
         if i not in records:
             raise ValueError(f"missing case #{i}")
         result.append({"id": i, "summary": records[i]["summary"],
+                       "cli_check": records[i]["cli_check"],
                        "source": f"references/cases.md#pit-{i}"})
     return result
 

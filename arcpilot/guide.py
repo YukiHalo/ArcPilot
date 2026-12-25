@@ -16,7 +16,7 @@ else:
 # Fixed action triggers are independent of keyword search and ranking.
 REQUIRED = {
     "recover": (4, 9, 30), "intake": (73,), "research": (58,), "parts": (19, 54, 56, 81),
-    "schematic": (4, 16, 40, 51, 79, 98),
+    "schematic": (4, 14, 16, 17, 35, 40, 51, 79, 98),
     "pcb": (4, 21, 57, 68, 83, 99, 100, 101, 102),
     "review": (35, 40, 49, 79, 98), "release": (94, 95), "bench": (),
 }
@@ -114,7 +114,9 @@ def show(args):
         records = cases.load()
         if n not in records:
             raise ValueError("unknown case")
-        result = records[n].copy()
+        item = records[n]
+        result = {"cli_check": item["cli_check"], "summary": item["summary"], **item}
+        result["title"] = "历史标题 · " + item["title"]
         if n == 30:
             result["redirect"] = records[4]
     else:
