@@ -14,7 +14,7 @@ python -X utf8 -m arcpilot checkpoint --project demo --board main --rev 1 --stag
 python -X utf8 -m arcpilot next --project demo --board main 继续
 ```
 
-- 用 `--stage` 指定当前任务阶段。阶段名见 `checkpoint --help`。切阶段只更新记录，不代表前一阶段验收通过。
+- 用 `--stage` 指定当前任务阶段。阶段名见 `checkpoint --help`。切阶段只更新记录，不代表前一阶段验收通过。只说“跑 DRC”时，`next` 会带上当前原理图或 PCB 的检查项。PCB 验收还会提示缺失的回流证据。
 - `--decision`、`--constraint`、`--protect`、`--evidence` 可重复传入“键=内容”。保护项用单个对象标识和用户原话，逐个登记，确实解除限制后才用 `--unprotect R1`。一般约束保留原意，由 Agent 核对。
 - `--page` 是当前页或 PCB 文档，`--baseline` 是当前快照标识。换页或更换基线会清除当前页面方案及页级证据索引。可以在同一次更新中补入新值。
 - 工程证据键为 `requirements selection sample`，页级为 `layout pinmap geometry visual drc stackup return bom`。这些引用仅方便找回资料，程序不会执行内容，也不会据此声称已验证。

@@ -59,6 +59,19 @@ class BoardTests(unittest.TestCase):
         self.assertIn(40, [c["id"] for c in r["required_cases"]])
         self.assertFalse(r["can_write"])
 
+    def test_review_keeps_active_stage_without_changing_an_explicit_scope(self):
+        self.init()
+        for rev, stage, key in [(1, "schematic", "SCH-LABEL"), (2, "pcb", "PCB-RETURN")]:
+            self.cli("checkpoint", "--stage", stage, "--rev", str(rev))
+            r = self.cli("next", "再跑一下 DRC")
+            self.assertIn("review", r["actions"])
+            self.assertIn(key, r["rules"])
+            self.assertFalse(r["can_write"])
+            self.assertIn("visual", r["missing"])
+            if stage == "pcb":
+                self.assertIn("return", r["missing"])
+        self.assertNotIn("pcb", self.cli("next", "只复核原理图，PCB 别动")["actions"])
+
     def test_drawing_after_budget(self):
         self.init()
         r = self.cli("next", "画吧")

@@ -238,12 +238,17 @@ def task_sheet(s, task="", actions=(), **style):
         active.add("pcb" if stage == "pcb" else "schematic")
     if stage == "pcb" and {"parts", "schematic"} <= active:
         active.add("pcb")
+    if ("review" in active and stage in {"schematic", "pcb"}
+            and not active.intersection({"schematic", "pcb"})):
+        active.add(stage)
     if unsettled(s):
         active.update(("recover", stage))
     if resume or not active:
         active.add(stage)
     report = guide.guide(task, active, **style)
     needs = dict.fromkeys(k for a in report["actions"] for k in NEEDS.get(a, ()))
+    if {"review", "pcb"} <= active:
+        needs["return"] = None
     absent = missing(s, needs)
     report.update(state=brief(s), task=task, missing=absent,
                   rules_source="references/rules.md", evidence_verified=False,

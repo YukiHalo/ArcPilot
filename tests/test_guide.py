@@ -31,6 +31,23 @@ class GuideTests(unittest.TestCase):
         for task in ("只算成本，原理图先不动", "改代码注释", "整理 PCB 丝印"):
             self.assertNotIn("SCH-PORT", guide(task)["rules"])
 
+    def test_whole_board_from_an_ordinary_brief(self):
+        r = guide("新建一个工程，从原理图到 PCB 完整做一遍")
+        self.assertTrue({"BOARD", "PCB-LOCK", "SCH-ZONE"} <= r["rules"].keys())
+        for phrase in ("做一块双通道采样小板，物料每块 15 元以内",
+                       "新建测试工程，每片不超过 20 元", "设计一块板，单板物料上限 10 元"):
+            r = guide(phrase)
+            self.assertTrue({"BOARD", "GOAL", "COST", "BATCH"} <= r["rules"].keys())
+            self.assertFalse(r["can_write"])
+        self.assertNotIn("pcb", guide("PCB 先不动，只看原理图布局")["actions"])
+        self.assertNotIn("BOARD", guide("不用新建工程")["rules"])
+
+    def test_acceptance_language(self):
+        for phrase in ("跑 DRC", "验收一下", "复核这块板"):
+            self.assertIn("review", guide(phrase)["actions"])
+        self.assertNotIn("review", guide("先不要验收")["actions"])
+        self.assertNotIn("review", guide("只看成本，暂不跑 DRC")["actions"])
+
     def test_compare_without_editor(self):
         for phrase in ("只比较两种电源方案", "调研电源方案，别画原理图", "只算成本，不要动 PCB", "只看看PCB成本"):
             with self.subTest(phrase=phrase):
