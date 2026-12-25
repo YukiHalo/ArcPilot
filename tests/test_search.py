@@ -20,6 +20,21 @@ class SearchTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertEqual(cases.search(self.book, text)[0]["id"], n)
 
+    def test_independent_field_queries(self):
+        for text, expected in (
+            ("原理图上网络端口的字压到导线上了，怎么把字挪开？", 98),
+            ("刚才往板子上写东西超时了，能直接再跑一遍吗？", 4),
+            ("PCB 改了几段走线，焊盘旁边的泪滴怎么没了？", 99),
+            ("挪了几个过孔，电源这边怎么突然多了飞线？", 102),
+            ("四层板的叠层我明明设好了，关掉再打开又变回去了。", 100),
+            ("供应商料号跟元件属性对不上，换个封装名字能消掉这个警告吗？", 56),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(cases.search(self.book, text)[0]["id"], expected)
+                results = guide.guide(text)
+                self.assertIn(expected, [r["id"] for r in results["required_cases"]])
+                self.assertFalse(results["can_write"])
+
     def test_field_reports(self):
         for text, n in (("过孔改完保存了，为什么重开又变回去了？", 82),
                         ("刚重新铺完铜，怎么有几颗地孔没接上地？", 89),
