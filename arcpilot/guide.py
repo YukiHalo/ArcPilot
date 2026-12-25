@@ -4,6 +4,19 @@ import json
 import re
 from pathlib import Path
 
+if __package__:
+    from . import cases
+else:
+    import cases
+
+# Fixed action triggers are independent of keyword search and ranking.
+REQUIRED = {
+    "intake": (73,), "research": (58,), "parts": (19, 54, 56, 81),
+    "schematic": (4, 16, 40, 51, 79, 98),
+    "pcb": (4, 21, 57, 68, 83, 99, 100, 101, 102),
+    "review": (35, 40, 49, 79, 98), "release": (94, 95), "bench": (),
+}
+
 REFS = Path(__file__).resolve().parent / "references"
 PATTERNS = {
     "intake": r"需求|新板|新项目|想做|做个|做一个|设计一块|开发一款",
@@ -60,21 +73,38 @@ def guide(task, explicit=()):
         "actions": [k for k in PATTERNS if k in actions],
         "can_write": False,
         "rules": rules_for(actions),
+        "required_cases": cases.pointers(cases.load(), [n for a in actions for n in REQUIRED[a]]),
         "next": ("核对动作和缺项。仅返回清单，未操作工程。" if actions else
                  "先读本板进度与禁改项，明确当前动作后重查。不要猜测下一步。"),
     }
 
 
 def register(parser):
+    parser.add_argument("--case", help="read a case by its original number")
     parser.add_argument("task", nargs="?", default="")
     parser.add_argument("--action", choices=tuple(PATTERNS), action="append", default=[])
 
 
 def show(args):
-    print(json.dumps(guide(args.task, args.action), ensure_ascii=False, indent=2))
+    if args.case is not None:
+        if args.task or args.action:
+            raise ValueError("choose a case or an action")
+        n = cases.number(args.case)
+        records = cases.load()
+        if n not in records:
+            raise ValueError("unknown case")
+        result = records[n].copy()
+        if n == 30:
+            result["redirect"] = records[4]
+    else:
+        result = guide(args.task, args.action)
+    print(json.dumps(result, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     register(parser)
-    show(parser.parse_args())
+    try:
+        show(parser.parse_args())
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
