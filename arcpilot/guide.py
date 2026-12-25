@@ -11,7 +11,7 @@ else:
 
 # Fixed action triggers are independent of keyword search and ranking.
 REQUIRED = {
-    "intake": (73,), "research": (58,), "parts": (19, 54, 56, 81),
+    "recover": (4, 9, 30), "intake": (73,), "research": (58,), "parts": (19, 54, 56, 81),
     "schematic": (4, 16, 40, 51, 79, 98),
     "pcb": (4, 21, 57, 68, 83, 99, 100, 101, 102),
     "review": (35, 40, 49, 79, 98), "release": (94, 95), "bench": (),
@@ -19,11 +19,12 @@ REQUIRED = {
 
 REFS = Path(__file__).resolve().parent / "references"
 PATTERNS = {
+    "recover": r"超时|逾时|timeout|http ?500|写入中断",
     "intake": r"需求|新板|新项目|想做|做个|做一个|设计一块|开发一款",
     "research": r"调研|对比|比较|比价|成本|预算|估价|价格|竞品|选型|查库存|便宜|比一下|多少钱|性价比",
-    "parts": r"选料|换料|替代|换.{0,6}(?:芯片|封装|器件|电阻|电容)|料号",
+    "parts": r"供应商编号|器件标准化|选料|换料|替代|换.{0,6}(?:芯片|封装|器件|电阻|电容)|料号",
     "schematic": r"原理图|画.{0,10}(?:路|采样|电路|主控|模块|电源|接口)|接线|网标|网名|图框|图面|排版|路.{0,8}(?:排齐|排整齐|排成一排)",
-    "pcb": r"pcb|布线|走线|过孔|铺铜|泪滴|板框|圆弧|丝印|回流|根线|条线|摆一下元器件|摆件|叠层",
+    "pcb": r"pcb|地孔|布线|走线|过孔|铺铜|泪滴|板框|圆弧|丝印|回流|根线|条线|摆一下元器件|摆件|叠层",
     "review": r"审查|检查原理图|网表|查图|电气检查",
     "release": r"打样|下单|贴装|贴片|加工文件|投产|bom",
     "bench": r"实测|样机|联调|上板|烧录|调试",
@@ -69,24 +70,33 @@ def guide(task, explicit=()):
     actions = infer(task) | set(explicit)
     if not actions <= PATTERNS.keys():
         raise ValueError("unknown action")
+    required = {n for a in actions for n in REQUIRED[a]}
+    if actions - {"research", "intake"}:
+        required.update(cases.related(task))
     return {
         "actions": [k for k in PATTERNS if k in actions],
         "can_write": False,
         "rules": rules_for(actions),
-        "required_cases": cases.pointers(cases.load(), [n for a in actions for n in REQUIRED[a]]),
+        "required_cases": cases.pointers(cases.load(), sorted(required)),
         "next": ("核对动作和缺项。仅返回清单，未操作工程。" if actions else
                  "先读本板进度与禁改项，明确当前动作后重查。不要猜测下一步。"),
     }
 
 
 def register(parser):
-    parser.add_argument("--case", help="read a case by its original number")
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--search", help="search cases by phrase, API or number")
+    choice.add_argument("--case", help="read a case by its original number")
     parser.add_argument("task", nargs="?", default="")
     parser.add_argument("--action", choices=tuple(PATTERNS), action="append", default=[])
 
 
 def show(args):
-    if args.case is not None:
+    if args.search is not None:
+        if args.task or args.action:
+            raise ValueError("choose search or an action")
+        result = {"matches": cases.search(cases.load(), args.search), "can_write": False}
+    elif args.case is not None:
         if args.task or args.action:
             raise ValueError("choose a case or an action")
         n = cases.number(args.case)

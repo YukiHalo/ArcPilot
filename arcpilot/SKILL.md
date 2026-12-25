@@ -9,6 +9,6 @@ description: 协助硬件需求调研、选料核价、嘉立创 EDA 原理图�
 
 相对本文件所在目录运行 `python -X utf8 guide.py "用户本轮任务"`。没有 Python 时直接查 [操作清单](references/rules.md)。动作识别只是提示，核对是否漏掉实际操作，用 `--action schematic` 等补充，可重复指定。仅做调研时不要打开或修改工程。
 
-先看 required_cases 摘要，按本次实际操作用 `python -X utf8 guide.py --case 98` 等读取[对应案例原文](references/cases.md)。历史脚本只作参考，先核对本机 CLI 能力。
+先看 required_cases 摘要，按本次实际操作用 `python -X utf8 guide.py --case 98` 等读取[对应案例原文](references/cases.md)。按现象或接口查例子可用 `python -X utf8 guide.py --search "线宽变化后泪滴丢失"`。结果按文字相关性排序，无命中时回到动作清单。历史脚本只作参考，先核对本机 CLI 能力。
 
 执行前落实适用项。画原理图先给分区、首个通道和对齐方案，再按通道展开。用户已确认且条件不变时沿用。未通过电气与图面两项验收，分别写清哪些待核。输出清单不代表已经检查，也不提供写权限。

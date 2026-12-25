@@ -51,9 +51,76 @@ def load():
 
 def pointers(records, ids):
     result = []
-    for i in sorted(set(ids)):
+    for i in dict.fromkeys(ids):
         if i not in records:
             raise ValueError(f"missing case #{i}")
         result.append({"id": i, "summary": records[i]["summary"],
                        "source": f"references/cases.md#pit-{i}"})
     return result
+
+
+# Symptoms whose field wording differs substantially from the archival title.
+# Match both subject and symptom, e.g. via alignment and via rollback differ.
+TOPICS = (
+    (("超时|逾时|timeout|http ?500|写入中断",), (4,)),
+    (("供应商编号|供应商编码|器件标准化|供应商料号",), (56,)),
+    (("过孔|地孔|via", "重开|重启|回退|恢复原|变回|不保存|没保存"), (82,)),
+    (("过孔|地孔|挪孔|补孔", "电源|供电", "不通|未连|断|窄|切|对齐"), (102,)),
+    (("地网|地孔|接地|地铜|gnd|铺.*铜", "没接|不通|未连|没连|孤岛|断开|断了"), (89,)),
+    (("网标|网名|网络标志|端口|导线|网表", "断路|没连|没碰|没接|未连|悬空|假连|不通"), (40, 16)),
+    (("手调|手动|用户", "移动|挪|改过|调整|动过"), (27, 80)),
+)
+
+
+def related(text):
+    ids = []
+    for patterns, numbers in TOPICS:
+        if all(re.search(pattern, text, re.I) for pattern in patterns):
+            ids.extend(numbers)
+    return list(dict.fromkeys(ids))
+
+
+# Keep common spoken equivalents close without treating weak matches as mandatory.
+def normalize(text):
+    for pattern, replacement in (
+        ("地过孔|接地孔|接地过孔", "地孔"), ("看不到|不见了|消失|丢失", "隐藏"),
+        ("断了|割断|断开", "切断"), ("网标|端口文字", "端口名"),
+        ("图层堆叠|层叠", "叠层"), ("泪滴没了", "泪滴隐藏"),
+    ):
+        text = re.sub(pattern, replacement, text)
+    return text.casefold()
+
+
+def search(records, query, limit=5):
+    """Deterministic offline search, exact identifiers before prose matches."""
+    query = query.strip()
+    if not query or len(query) > 1024:
+        raise ValueError("expected a search phrase of 1 to 1024 characters")
+    if re.fullmatch(r"#[0-9]+|[0-9]+|[①-⑳㉑-㉟㊱-㊿]", query):
+        n = number(query)
+        return pointers(records, [n]) if n in records else []
+
+    q = normalize(query).removeprefix("eda.")
+    api = re.fullmatch(r"[a-z_][a-z_0-9.]+", q)
+    terms = set(re.findall(r"[a-z][a-z0-9_]+", q))
+    for part in re.findall(r"[\u4e00-\u9fff]+", q):
+        terms.update(part[i:i+2] for i in range(len(part)-1))
+    scored = []
+    for n, item in records.items():
+        title = normalize(item["title"])
+        summary = normalize(item["summary"])
+        body = normalize(item["detail"])
+        if api and not re.search(r"(?<![\w])" + re.escape(q) + r"(?![a-z0-9_])",
+                                 title + "\n" + body, re.ASCII):
+            continue
+        matched = [word for word in terms if word in title or word in body]
+        if not matched:
+            continue
+        score = sum(6 if word in title else 3 if word in summary else 1
+                    for word in matched)
+        score += 25 if q in title else 15 if q in summary else 8 if q in body else 0
+        if api or score >= min(6, len(terms) * 2):
+            scored.append((-score, n))
+    ids = [] if api else related(query)
+    ids.extend(n for _, n in sorted(scored))
+    return pointers(records, list(dict.fromkeys(ids))[:limit])
